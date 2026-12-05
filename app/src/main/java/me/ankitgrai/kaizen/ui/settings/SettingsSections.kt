@@ -302,7 +302,7 @@ internal fun ReelSetupBlock(
     val scheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            text = "Counts swipes while Kaizen is closed. It does not read what is on screen.",
+            text = "Counts swipes while Kaizen is closed. It checks view ids to tell the player from the home feed, and does not read captions, names, or messages.",
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant,
         )

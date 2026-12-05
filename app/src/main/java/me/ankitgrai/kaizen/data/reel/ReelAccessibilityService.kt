@@ -3,7 +3,6 @@ package me.ankitgrai.kaizen.data.reel
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.SharedPreferences
-import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
@@ -23,20 +22,25 @@ class ReelAccessibilityService : AccessibilityService() {
     private var appsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     override fun onServiceConnected() {
-        applyPackageFilter()
         if (appsListener == null) {
             appsListener = ScreenTimeSettings.registerReelAppsListener(this) {
                 applyPackageFilter()
             }
         }
+        ScreenTimeSettings(this).syncReelApps(
+            ReelApps.installedChoices(this).map { it.packageName }.toSet(),
+        )
+        applyPackageFilter()
         WidgetUpdater.publishReel(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED) return
         val packageName = event.packageName?.toString() ?: return
+        if (Log.isLoggable(TAG, Log.DEBUG)) logRawScroll(packageName, event)
         if (packageName !in ScreenTimeSettings.readReelApps(this)) return
         val className = event.className?.toString() ?: return
+        val viewId = scrollViewId(event)
         val now = SystemClock.elapsedRealtime()
         val sample = ScrollSample(
             className = className,
@@ -47,10 +51,11 @@ class ReelAccessibilityService : AccessibilityService() {
             toIndex = event.toIndex,
             eventTimeMs = now,
             screenHeightPx = resources.displayMetrics.heightPixels,
+            viewId = viewId,
         )
         val detector = detectors.forPackage(packageName) ?: return
         val counted = detector.isPlayerSwipe(sample) && gate.allow(packageName, now)
-        logScroll(packageName, className, sample.scrollDeltaY, counted)
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "counted=$counted")
         if (!counted) return
         scope.launch {
             runCatching {
@@ -84,20 +89,32 @@ class ReelAccessibilityService : AccessibilityService() {
             enabled.toTypedArray()
         }
         info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-        info.flags = 0
+        info.flags = info.flags or
+            AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+            AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
         info.notificationTimeout = 0
         serviceInfo = info
     }
 
-    private fun logScroll(
-        packageName: String,
-        className: String,
-        scrollDeltaY: Int,
-        counted: Boolean,
-    ) {
-        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        if (!debuggable) return
-        Log.d(TAG, "scroll package=$packageName class=$className dy=$scrollDeltaY counted=$counted")
+    private fun scrollViewId(event: AccessibilityEvent): String? {
+        val source = event.source ?: return null
+        return try {
+            source.viewIdResourceName
+        } finally {
+            @Suppress("DEPRECATION")
+            source.recycle()
+        }
+    }
+
+    /** Off unless enabled with: adb shell setprop log.tag.ReelCounter DEBUG */
+    private fun logRawScroll(packageName: String, event: AccessibilityEvent) {
+        Log.d(
+            TAG,
+            "scroll package=$packageName enabled=${packageName in ScreenTimeSettings.readReelApps(this)} " +
+                "class=${event.className} id=${scrollViewId(event)} " +
+                "dx=${event.scrollDeltaX} dy=${event.scrollDeltaY} y=${event.scrollY} " +
+                "from=${event.fromIndex} to=${event.toIndex}",
+        )
     }
 
     private companion object {
