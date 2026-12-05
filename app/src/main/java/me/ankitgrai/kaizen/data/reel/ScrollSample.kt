@@ -9,4 +9,5 @@ internal data class ScrollSample(
     val toIndex: Int,
     val eventTimeMs: Long,
     val screenHeightPx: Int,
+    val viewId: String? = null,
 )

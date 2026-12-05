@@ -54,6 +54,64 @@ class ReelDetectorTest {
             ),
         )
         assertFalse(detector.isPlayerSwipe(sample(className = RECYCLER, deltaY = PAGE)))
+        assertTrue(
+            detector.isPlayerSwipe(
+                sample(
+                    className = RECYCLER,
+                    deltaY = -PAGE,
+                    viewId = "app.morphe.android.youtube:id/reel_recycler",
+                ),
+            ),
+        )
+        assertTrue(
+            detector.isPlayerSwipe(
+                sample(
+                    className = RECYCLER,
+                    deltaY = 40,
+                    viewId = "app.morphe.android.youtube:id/reel_recycler",
+                    fromIndex = 2,
+                    toIndex = 3,
+                ),
+            ),
+        )
+        assertFalse(
+            detector.isPlayerSwipe(
+                sample(
+                    className = RECYCLER,
+                    deltaY = PAGE,
+                    viewId = "app.morphe.android.youtube:id/reel_shelf",
+                    fromIndex = 0,
+                    toIndex = 4,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun patchedYouTubeIsEnabledWithoutTurningOfficialAppsBackOn() {
+        val installed = setOf(
+            ReelApps.INSTAGRAM,
+            ReelApps.YOUTUBE,
+            ReelApps.MORPHE_YOUTUBE,
+        )
+        val first = reconcileReelSelection(
+            stored = ReelApps.INSTAGRAM,
+            seen = null,
+            installed = installed,
+        )
+        assertTrue(ReelApps.MORPHE_YOUTUBE in first.enabled)
+        assertFalse(ReelApps.YOUTUBE in first.enabled)
+
+        val turnedOff = reconcileReelSelection(
+            stored = ReelApps.INSTAGRAM,
+            seen = first.seen,
+            installed = installed,
+        )
+        assertFalse(ReelApps.MORPHE_YOUTUBE in turnedOff.enabled)
+
+        val fresh = reconcileReelSelection(stored = null, seen = null, installed = installed)
+        assertTrue(ReelApps.MORPHE_YOUTUBE in fresh.enabled)
+        assertTrue(ReelApps.YOUTUBE in fresh.enabled)
     }
 
     @Test
@@ -77,6 +135,7 @@ class ReelDetectorTest {
         assertEquals(ReelFamily.Instagram, ReelApps.family("com.instagram.android"))
         assertEquals(ReelFamily.Instagram, ReelApps.family("app.rvx.android.instagram"))
         assertEquals(ReelFamily.YouTube, ReelApps.family("com.google.android.youtube"))
+        assertEquals(ReelFamily.YouTube, ReelApps.family("app.morphe.android.youtube"))
         assertEquals(ReelFamily.YouTube, ReelApps.family("app.revanced.android.youtube"))
         assertEquals(ReelFamily.YouTube, ReelApps.family("com.google.android.apps.youtube.music"))
         assertEquals(ReelFamily.TikTok, ReelApps.family("com.zhiliaoapp.musically"))
@@ -88,6 +147,7 @@ class ReelDetectorTest {
         assertTrue(ReelApps.YOUTUBE in ReelApps.official)
 
         val detectors = ReelDetectors()
+        assertTrue(detectors.forPackage("app.morphe.android.youtube") != null)
         assertTrue(detectors.forPackage("app.revanced.android.youtube") != null)
         assertTrue(detectors.forPackage("app.rvx.android.instagram") != null)
         assertNull(detectors.forPackage("com.example.notes"))
@@ -107,15 +167,19 @@ class ReelDetectorTest {
         deltaY: Int,
         deltaX: Int = 0,
         at: Long = 5_000,
+        viewId: String? = null,
+        fromIndex: Int = -1,
+        toIndex: Int = -1,
     ) = ScrollSample(
         className = className,
         scrollDeltaX = deltaX,
         scrollDeltaY = deltaY,
         scrollY = 0,
-        fromIndex = -1,
-        toIndex = -1,
+        fromIndex = fromIndex,
+        toIndex = toIndex,
         eventTimeMs = at,
         screenHeightPx = SCREEN,
+        viewId = viewId,
     )
 
     private companion object {

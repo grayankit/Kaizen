@@ -74,7 +74,7 @@ fun SettingsScreen(
         serviceOn = ReelSetup.isEnabled(context)
         val choices = ReelApps.installedChoices(context)
         reelChoices = choices
-        screenTime?.pruneMissingReelApps(choices.map { it.packageName }.toSet())
+        screenTime?.syncReelApps(choices.map { it.packageName }.toSet())
     }
 
     Column(modifier = Modifier.fillMaxSize()) {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import kotlin.math.roundToInt
 import me.ankitgrai.kaizen.data.reel.ReelApps
+import me.ankitgrai.kaizen.data.reel.reconcileReelSelection
 import me.ankitgrai.kaizen.widget.WidgetUpdater
 
 class ScreenTimeSettings(context: Context) {
@@ -42,10 +43,26 @@ class ScreenTimeSettings(context: Context) {
         WidgetUpdater.publishReel(appContext)
     }
 
-    fun pruneMissingReelApps(installed: Set<String>) {
-        if (!prefs.contains(KEY_REEL_APPS)) return
-        val pruned = reelApps.filter { it in installed }.toSet()
-        if (pruned != reelApps) selectReelApps(pruned)
+    fun syncReelApps(installed: Set<String>) {
+        if (installed.isEmpty()) return
+        val stored = prefs.getString(KEY_REEL_APPS, null)
+        val seen = prefs.getStringSet(KEY_SEEN_REEL_APPS, null)?.toSet()
+        val selection = reconcileReelSelection(stored, seen, installed)
+        val enabled = selection.enabled.filter { it in installed }.toSet()
+        val enabledChanged = enabled != reelApps
+        reelApps = enabled
+        val storedEnabled = stored
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.toSet()
+        if (storedEnabled != enabled || seen != selection.seen) {
+            prefs.edit {
+                putString(KEY_REEL_APPS, enabled.sorted().joinToString(","))
+                putStringSet(KEY_SEEN_REEL_APPS, selection.seen)
+            }
+        }
+        if (enabledChanged) WidgetUpdater.publishReel(appContext)
     }
 
     companion object {
@@ -60,6 +77,7 @@ class ScreenTimeSettings(context: Context) {
         private const val PREFS_NAME = "kaizen_screen_time"
         private const val KEY_TARGET_MINUTES = "daily_target_minutes"
         private const val KEY_REEL_APPS = "reel_apps"
+        private const val KEY_SEEN_REEL_APPS = "reel_apps_seen"
 
         fun readTargetMillis(context: Context): Long {
             val minutes = context.applicationContext
@@ -98,7 +116,7 @@ class ScreenTimeSettings(context: Context) {
         }
 
         private fun parseReelApps(stored: String?): Set<String> {
-            if (stored == null) return ReelApps.official
+            if (stored == null) return ReelApps.official + ReelApps.knownPatched
             return stored.split(",")
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
