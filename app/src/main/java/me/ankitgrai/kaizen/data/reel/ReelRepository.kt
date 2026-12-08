@@ -36,31 +36,22 @@ class ReelRepository(context: Context) {
             labeled(recorded, enabledApps)
         }
 
-    suspend fun last7DaysByApp(enabledApps: Set<String>): List<AppReelCount> =
+    suspend fun last7DaysByDay(enabledApps: Set<String>): Map<LocalDate, List<AppReelCount>> =
         withContext(Dispatchers.IO) {
             val end = LocalDate.now()
             val start = end.minusDays(6)
-            val recorded = dao.forRange(start.toString(), end.toString())
-                .filter { it.packageName in enabledApps }
-                .groupBy { it.packageName }
-                .mapValues { (_, rows) -> rows.sumOf { it.swipeCount } }
-            labeled(recorded, enabledApps)
-        }
-
-    suspend fun last7Days(enabledApps: Set<String>): List<DailyReelCount> =
-        withContext(Dispatchers.IO) {
-            val end = LocalDate.now()
-            val start = end.minusDays(6)
-            dao.forRange(start.toString(), end.toString())
+            val byDate = dao.forRange(start.toString(), end.toString())
                 .filter { it.packageName in enabledApps }
                 .groupBy { it.date }
-                .map { (date, rows) ->
-                    DailyReelCount(
-                        date = LocalDate.parse(date),
-                        count = rows.sumOf { it.swipeCount },
-                    )
-                }
-                .sortedBy { it.date }
+            val installed = ReelApps.installedChoices(appContext)
+                .associate { it.packageName to it.label }
+            (0..6).associate { offset ->
+                val date = start.plusDays(offset.toLong())
+                val recorded = byDate[date.toString()]
+                    .orEmpty()
+                    .associate { it.packageName to it.swipeCount }
+                date to labeled(recorded, enabledApps, installed)
+            }
         }
 
     private fun labeled(
@@ -69,6 +60,14 @@ class ReelRepository(context: Context) {
     ): List<AppReelCount> {
         val installed = ReelApps.installedChoices(appContext)
             .associate { it.packageName to it.label }
+        return labeled(recorded, enabledApps, installed)
+    }
+
+    private fun labeled(
+        recorded: Map<String, Int>,
+        enabledApps: Set<String>,
+        installed: Map<String, String>,
+    ): List<AppReelCount> {
         val visible = visibleReelApps(enabledApps, installed.keys, recorded)
         return reelCountsByApp(recorded, visible)
             .map { count ->
