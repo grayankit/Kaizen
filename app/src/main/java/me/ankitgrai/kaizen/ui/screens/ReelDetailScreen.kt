@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,9 +26,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
+import me.ankitgrai.kaizen.data.reel.AppReelCount
 import me.ankitgrai.kaizen.data.reel.DailyReelCount
 import me.ankitgrai.kaizen.domain.formatWeekdayAbbrev
 import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
+import me.ankitgrai.kaizen.ui.components.ReelAppCountList
 import me.ankitgrai.kaizen.ui.design.BackTopBar
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
 import me.ankitgrai.kaizen.ui.design.BarEntry
@@ -39,6 +44,7 @@ fun ReelDetailScreen(
     usageViewModel: UsageViewModel = viewModel(),
 ) {
     val history by usageViewModel.reelHistory.collectAsStateWithLifecycle()
+    val byApp by usageViewModel.reelCountsWeek.collectAsStateWithLifecycle()
     val reelApps = LocalScreenTimeSettings.current?.reelApps ?: emptySet()
 
     LaunchedEffect(reelApps) {
@@ -50,10 +56,42 @@ fun ReelDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ReelBarChart(days = history)
+            if (byApp.isNotEmpty()) {
+                ReelAppsCard(apps = byApp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReelAppsCard(
+    apps: List<AppReelCount>,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = chartSurfaceColor()),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(
+                text = "By app",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Last 7 days",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            ReelAppCountList(apps = apps)
         }
     }
 }

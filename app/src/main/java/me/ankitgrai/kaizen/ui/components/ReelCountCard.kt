@@ -21,22 +21,28 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import me.ankitgrai.kaizen.data.reel.AppReelCount
+import me.ankitgrai.kaizen.ui.mapping.appFallbackColor
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 
 @Composable
 fun ReelCountCard(
-    count: Int,
+    apps: List<AppReelCount>,
     countingEnabled: Boolean,
     onSeeHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val total = apps.sumOf { it.count }
     val animatedCount by animateIntAsState(
-        targetValue = count,
+        targetValue = total,
         animationSpec = tween(durationMillis = 600),
         label = "reelCount",
     )
@@ -71,6 +77,11 @@ fun ReelCountCard(
                 letterSpacing = (-1).sp,
             )
 
+            if (apps.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                ReelAppCountList(apps = apps)
+            }
+
             if (!countingEnabled) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -91,5 +102,76 @@ fun ReelCountCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun ReelAppCountList(
+    apps: List<AppReelCount>,
+    modifier: Modifier = Modifier,
+) {
+    val sharedLabels = remember(apps) {
+        apps.groupingBy { it.label }.eachCount().filterValues { it > 1 }.keys
+    }
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        apps.forEach { app ->
+            key(app.packageName) {
+                ReelAppCountRow(
+                    app = app,
+                    showPackage = app.label in sharedLabels,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReelAppCountRow(
+    app: AppReelCount,
+    showPackage: Boolean,
+) {
+    val animatedCount by animateIntAsState(
+        targetValue = app.count,
+        animationSpec = tween(durationMillis = 600),
+        label = "reelCount-${app.packageName}",
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppIcon(
+            packageName = app.packageName,
+            initials = app.label.firstOrNull()?.uppercase() ?: "?",
+            color = appFallbackColor(app.packageName),
+            size = 36.dp,
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = app.label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (showPackage) {
+                Text(
+                    text = app.packageName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Text(
+            text = animatedCount.toString(),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }

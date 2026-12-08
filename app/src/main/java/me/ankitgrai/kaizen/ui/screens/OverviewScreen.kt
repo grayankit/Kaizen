@@ -46,6 +46,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.launch
+import me.ankitgrai.kaizen.data.reel.AppReelCount
 import me.ankitgrai.kaizen.data.reel.ReelSetup
 import me.ankitgrai.kaizen.data.usage.DailyDeviceUsage
 import me.ankitgrai.kaizen.domain.formatDuration
@@ -81,7 +82,7 @@ fun OverviewScreen(
     val historyState by usageViewModel.historyState.collectAsStateWithLifecycle()
     val dayAppsState by usageViewModel.dayAppsState.collectAsStateWithLifecycle()
     val isRefreshing by usageViewModel.isRefreshing.collectAsStateWithLifecycle()
-    val reelCountToday by usageViewModel.reelCountToday.collectAsStateWithLifecycle()
+    val reelCountsToday by usageViewModel.reelCountsToday.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -108,7 +109,7 @@ fun OverviewScreen(
         dayAppsState = dayAppsState,
         isRefreshing = isRefreshing,
         selectedDate = selectedDate,
-        reelCountToday = reelCountToday,
+        reelCountsToday = reelCountsToday,
         countingEnabled = countingEnabled,
         onDateSelected = { selectedDate = it },
         onRefreshAll = { scope.launch { usageViewModel.refreshAll() } },
@@ -129,7 +130,7 @@ fun OverviewContent(
     dayAppsState: DayAppsUiState,
     isRefreshing: Boolean,
     selectedDate: LocalDate,
-    reelCountToday: Int = 0,
+    reelCountsToday: List<AppReelCount> = emptyList(),
     countingEnabled: Boolean = false,
     onDateSelected: (LocalDate) -> Unit,
     onRefreshAll: () -> Unit,
@@ -196,7 +197,7 @@ fun OverviewContent(
             )
 
             ReelCountCard(
-                count = reelCountToday,
+                apps = reelCountsToday,
                 countingEnabled = countingEnabled,
                 onSeeHistory = onSeeReelHistory,
             )

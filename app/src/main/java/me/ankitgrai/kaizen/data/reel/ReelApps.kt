@@ -32,6 +32,19 @@ object ReelApps {
     /** Patched clients that should count without a separate settings toggle. */
     val knownPatched: Set<String> = setOf(MORPHE_YOUTUBE, REVANCED_YOUTUBE)
 
+    fun label(packageName: String): String = when (packageName) {
+        INSTAGRAM -> "Instagram"
+        YOUTUBE, MORPHE_YOUTUBE, REVANCED_YOUTUBE -> "YouTube"
+        TIKTOK -> "TikTok"
+        TIKTOK_LITE -> "TikTok Lite"
+        else -> when (family(packageName)) {
+            ReelFamily.Instagram -> "Instagram"
+            ReelFamily.YouTube -> "YouTube"
+            ReelFamily.TikTok -> "TikTok"
+            null -> packageName.substringAfterLast('.').ifBlank { packageName }
+        }
+    }
+
     fun family(packageName: String): ReelFamily? {
         val name = packageName.lowercase()
         return when {

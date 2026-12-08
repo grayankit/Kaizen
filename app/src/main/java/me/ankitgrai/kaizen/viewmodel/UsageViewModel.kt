@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.ankitgrai.kaizen.AppGraph
 import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
+import me.ankitgrai.kaizen.data.reel.AppReelCount
 import me.ankitgrai.kaizen.data.reel.DailyReelCount
 import me.ankitgrai.kaizen.data.reel.ReelRepository
 import me.ankitgrai.kaizen.data.usage.AppUsageInfo
@@ -86,8 +87,11 @@ class UsageViewModel(
     private val _dayHoursState = MutableStateFlow(DayHoursUiState())
     val dayHoursState: StateFlow<DayHoursUiState> = _dayHoursState.asStateFlow()
 
-    private val _reelCountToday = MutableStateFlow(0)
-    val reelCountToday: StateFlow<Int> = _reelCountToday.asStateFlow()
+    private val _reelCountsToday = MutableStateFlow<List<AppReelCount>>(emptyList())
+    val reelCountsToday: StateFlow<List<AppReelCount>> = _reelCountsToday.asStateFlow()
+
+    private val _reelCountsWeek = MutableStateFlow<List<AppReelCount>>(emptyList())
+    val reelCountsWeek: StateFlow<List<AppReelCount>> = _reelCountsWeek.asStateFlow()
 
     private val _reelHistory = MutableStateFlow<List<DailyReelCount>>(emptyList())
     val reelHistory: StateFlow<List<DailyReelCount>> = _reelHistory.asStateFlow()
@@ -215,7 +219,8 @@ class UsageViewModel(
     private suspend fun refreshReelNow() {
         val enabledApps = enabledReelApps
         runCatching {
-            _reelCountToday.value = reelRepository.todayTotal(enabledApps)
+            _reelCountsToday.value = reelRepository.todayByApp(enabledApps)
+            _reelCountsWeek.value = reelRepository.last7DaysByApp(enabledApps)
             _reelHistory.value = reelRepository.last7Days(enabledApps)
         }
     }
