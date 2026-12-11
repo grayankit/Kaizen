@@ -68,24 +68,16 @@ class UsageRepository internal constructor(
                 .also { installedCache = it }
         }
     }
-    suspend fun getAppUsageHistory(
-        packageName: String,
-        days: Int = 7
-    ): List<DailyAppUsage> {
+    /**
+     * Every stored device day for this app.
+     * A day with no app row is a real zero. A day with no device row was not seen.
+     */
+    suspend fun getAppUsageHistory(packageName: String): List<DailyAppUsage> {
         return withContext(Dispatchers.IO) {
             refreshUsage()
-            val end = LocalDate.now()
-            val start = end.minusDays((days - 1).toLong())
-            val deviceDays = historyDao.deviceUsageBetween(
-                start.toString(),
-                end.toString()
-            )
-            val appDays = historyDao.appUsageBetween(
-                packageName,
-                start.toString(),
-                end.toString()
-            ).associateBy { it.date }
-            deviceDays.map { device ->
+            val end = LocalDate.now().toString()
+            val appDays = historyDao.appUsageUntil(packageName, end).associateBy { it.date }
+            historyDao.deviceUsageUntil(end).map { device ->
                 appDays[device.date]?.toDailyAppUsage()
                     ?: DailyAppUsage(
                         date = LocalDate.parse(device.date),

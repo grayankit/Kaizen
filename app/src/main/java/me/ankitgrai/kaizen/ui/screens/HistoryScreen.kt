@@ -3,10 +3,8 @@ package me.ankitgrai.kaizen.ui.screens
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,24 +13,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.ArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -47,7 +38,6 @@ import kotlinx.coroutines.launch
 import me.ankitgrai.kaizen.data.usage.DailyDeviceUsage
 import me.ankitgrai.kaizen.data.usage.HourlyDeviceUsage
 import me.ankitgrai.kaizen.domain.UsagePeriod
-import me.ankitgrai.kaizen.domain.canAdvance
 import me.ankitgrai.kaizen.domain.chartDates
 import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.domain.formatHourRange
@@ -57,9 +47,10 @@ import me.ankitgrai.kaizen.domain.formatWeekdayShort
 import me.ankitgrai.kaizen.domain.hourTickLabel
 import me.ankitgrai.kaizen.domain.isFutureHour
 import me.ankitgrai.kaizen.domain.periodLabel
-import me.ankitgrai.kaizen.domain.shiftPeriod
 import me.ankitgrai.kaizen.ui.components.KaizenPullToRefresh
-import me.ankitgrai.kaizen.ui.components.PeriodSelector
+import me.ankitgrai.kaizen.ui.components.PeriodControls
+import me.ankitgrai.kaizen.ui.components.PeriodSummaryCard
+import me.ankitgrai.kaizen.ui.components.rememberPeriodPagerState
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
 import me.ankitgrai.kaizen.ui.design.BarEntry
 import me.ankitgrai.kaizen.ui.design.CenteredProgress
@@ -112,23 +103,21 @@ fun HistoryContent(
 ) {
     val today = LocalDate.now()
     val locale = LocalLocale.current.platformLocale
-    var selectedPeriod by remember { mutableStateOf(UsagePeriod.WEEK) }
-    var periodDate by remember { mutableStateOf(today) }
-    var selectedDate by remember { mutableStateOf(today) }
-    var selectedHour by remember(periodDate) {
-        mutableIntStateOf(defaultSelectedHour(periodDate, today))
+    val pager = rememberPeriodPagerState(today)
+    var selectedHour by remember(pager.periodDate) {
+        mutableIntStateOf(defaultSelectedHour(pager.periodDate, today))
     }
     val period = historyPeriod(
         days = historyState.days,
-        selectedPeriod = selectedPeriod,
-        periodDate = periodDate,
-        selectedDate = selectedDate,
+        selectedPeriod = pager.period,
+        periodDate = pager.periodDate,
+        selectedDate = pager.selectedDate,
         today = today,
     )
 
     SyncHistoryLoads(
-        selectedPeriod = selectedPeriod,
-        periodDate = periodDate,
+        selectedPeriod = pager.period,
+        periodDate = pager.periodDate,
         historyDays = historyState.days,
         dayHoursState = dayHoursState,
         selectedHour = selectedHour,
@@ -155,38 +144,27 @@ fun HistoryContent(
                 title = "History",
                 subtitle = "Understand where your time goes.",
             )
-            PeriodSelector(
-                selectedPeriod = selectedPeriod,
-                onPeriodSelected = { periodChoice ->
-                    selectedPeriod = periodChoice
-                    periodDate = today
-                    selectedDate = today
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            HistorySummaryCard(
-                period = selectedPeriod,
-                historyState = historyState,
-                totalUsage = period.totalUsage,
-                averageUsage = period.averageUsage,
-                recordedEmpty = period.recordedDays.isEmpty(),
-            )
-            PeriodNavigation(
-                label = periodLabel(periodDate, selectedPeriod, locale),
-                canGoForward = canAdvance(periodDate, selectedPeriod, today),
-                onPrevious = {
-                    periodDate = shiftPeriod(periodDate, selectedPeriod, -1)
-                    selectedDate = periodDate
-                },
-                onNext = {
-                    periodDate = shiftPeriod(periodDate, selectedPeriod, 1)
-                    selectedDate = periodDate
+            PeriodControls(
+                state = pager,
+                today = today,
+                locale = locale,
+                spacing = 20.dp,
+                summary = {
+                    PeriodSummaryCard(
+                        period = pager.period,
+                        totalMillis = period.totalUsage,
+                        averageMillis = period.averageUsage,
+                        recordedEmpty = period.recordedDays.isEmpty(),
+                        loading = historyState.isLoading && historyState.days.isEmpty(),
+                        error = historyState.error,
+                        loadingCaption = "Fetching device usage",
+                    )
                 },
             )
             HistoryChartCard(
                 historyState = historyState,
-                selectedPeriod = selectedPeriod,
-                periodDate = periodDate,
+                selectedPeriod = pager.period,
+                periodDate = pager.periodDate,
                 chartDays = period.chartDays,
                 selectedDay = period.selectedDay,
                 dayHoursState = dayHoursState,
@@ -194,12 +172,12 @@ fun HistoryContent(
                 today = today,
                 locale = locale,
                 onHourSelected = { selectedHour = it },
-                onDaySelected = { selectedDate = it },
+                onDaySelected = { pager.selectDate(it) },
             )
             HistoryMostUsedCard(
-                selectedPeriod = selectedPeriod,
-                periodDate = periodDate,
-                periodLabel = periodLabel(periodDate, selectedPeriod, locale),
+                selectedPeriod = pager.period,
+                periodDate = pager.periodDate,
+                periodLabel = periodLabel(pager.periodDate, pager.period, locale),
                 periodAppsState = periodAppsState,
                 periodStart = period.periodStart,
                 periodEnd = period.periodEnd,
@@ -309,74 +287,6 @@ private fun selectBusiestHour(
     if (dayHoursState.date != periodDate || dayHoursState.hours.isEmpty()) return
     if (selectedHour >= 0) return
     onSelectHour(dayHoursState.hours.maxBy { it.totalUsageMillis }.hour)
-}
-
-@Composable
-private fun HistorySummaryCard(
-    period: UsagePeriod,
-    historyState: HistoryUiState,
-    totalUsage: Long,
-    averageUsage: Long,
-    recordedEmpty: Boolean,
-) {
-    val loadingEmpty = historyState.isLoading && historyState.days.isEmpty()
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(chartSurfaceColor())
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = usageHeading(period),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            text = summaryValue(loadingEmpty, totalUsage),
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = summaryCaption(loadingEmpty, historyState.error, recordedEmpty, averageUsage),
-            color = summaryCaptionColor(historyState.error),
-            fontSize = 11.sp,
-        )
-    }
-}
-
-private fun usageHeading(period: UsagePeriod): String = when (period) {
-    UsagePeriod.DAY -> "DAILY USAGE"
-    UsagePeriod.WEEK -> "WEEKLY USAGE"
-    UsagePeriod.MONTH -> "MONTHLY USAGE"
-}
-
-private fun summaryValue(loadingEmpty: Boolean, totalUsage: Long): String {
-    return if (loadingEmpty) "Loading..." else formatDuration(totalUsage)
-}
-
-private fun summaryCaption(
-    loadingEmpty: Boolean,
-    error: String?,
-    recordedEmpty: Boolean,
-    averageUsage: Long,
-): String {
-    if (loadingEmpty) return "Fetching device usage"
-    if (error != null) return error
-    if (recordedEmpty) return "No recorded usage available for this period"
-    return "Average per recorded day: ${formatDuration(averageUsage)}"
-}
-
-@Composable
-private fun summaryCaptionColor(error: String?): Color {
-    return if (error != null) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
 }
 
 @Composable
@@ -641,47 +551,6 @@ private fun mostUsedSubtitle(
     UsagePeriod.DAY -> "Time used on ${periodDate.formatShortDayMonth(locale)}"
     UsagePeriod.WEEK -> "Time used from $periodLabel"
     UsagePeriod.MONTH -> "Time used in $periodLabel"
-}
-
-@Composable
-private fun PeriodNavigation(
-    label: String,
-    canGoForward: Boolean,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(15.dp))
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.ArrowLeft,
-            contentDescription = "Previous period",
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.clickable(onClick = onPrevious),
-        )
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.onPrimary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.ArrowRight,
-            contentDescription = "Next period",
-            tint = if (canGoForward) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f)
-            },
-            modifier = Modifier.clickable(enabled = canGoForward, onClick = onNext),
-        )
-    }
 }
 
 @Composable

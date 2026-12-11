@@ -7,10 +7,11 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -48,19 +50,25 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import java.time.ZoneId
 import me.ankitgrai.kaizen.data.usage.DailyAppUsage
+import me.ankitgrai.kaizen.domain.UsagePeriod
+import me.ankitgrai.kaizen.domain.chartDates
 import me.ankitgrai.kaizen.domain.formatDuration
+import me.ankitgrai.kaizen.domain.formatShortDayMonth
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.formatWeekdayShort
 import me.ankitgrai.kaizen.ui.components.AppIcon
 import me.ankitgrai.kaizen.ui.components.AppUsage
+import me.ankitgrai.kaizen.ui.components.PeriodControls
+import me.ankitgrai.kaizen.ui.components.PeriodSummaryCard
+import me.ankitgrai.kaizen.ui.components.rememberPeriodPagerState
 import me.ankitgrai.kaizen.ui.design.BackTopBar
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
 import me.ankitgrai.kaizen.ui.design.BarEntry
 import me.ankitgrai.kaizen.ui.design.CenteredProgress
-import me.ankitgrai.kaizen.ui.design.DetailCardLayout
 import me.ankitgrai.kaizen.ui.design.SelectableBarChart
 import me.ankitgrai.kaizen.ui.design.UsageDetailCard
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
+import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 import me.ankitgrai.kaizen.viewmodel.AppDetailsUiState
 import me.ankitgrai.kaizen.viewmodel.UsageUiState
 import me.ankitgrai.kaizen.viewmodel.UsageViewModel
@@ -117,22 +125,19 @@ fun AppDetailsContent(
         0f
     }
     val today = LocalDate.now(ZoneId.systemDefault())
-    val correctedHistory = detailsState.history.map { day ->
-        if (day.date == today) {
-            day.copy(totalTimeInForeground = todayUsage)
-        } else {
-            day
-        }
-    }
-    var selectedDate by remember(packageName) { mutableStateOf<LocalDate?>(null) }
-    val selectedDay = correctedHistory.firstOrNull { it.date == selectedDate }
-        ?: correctedHistory.lastOrNull()
-    val completedDays = correctedHistory.filter { it.date != today }
-    val averageUsage = if (completedDays.isNotEmpty()) {
-        completedDays.sumOf { it.totalTimeInForeground } / completedDays.size
-    } else {
-        0L
-    }
+    val pager = rememberPeriodPagerState(today, key = packageName)
+    val chartDays = appHistoryDays(
+        dates = chartDates(pager.period, pager.periodDate),
+        history = detailsState.history,
+        today = today,
+        todayUsage = todayUsage,
+    )
+    val selectedDay = chartDays.firstOrNull { it.date == pager.selectedDate }
+        ?: chartDays.lastOrNull { !it.date.isAfter(today) }
+    val recordedDays = chartDays.filter { it.recorded }
+    val periodTotal = recordedDays.sumOf { it.millis }
+    val periodAverage = if (recordedDays.isEmpty()) 0L else periodTotal / recordedDays.size
+    val loadingEmpty = detailsState.isLoading && detailsState.history.isEmpty()
 
     var showSelectCategoryDialog by remember { mutableStateOf(false) }
     var showCreateCategoryDialog by remember { mutableStateOf(false) }
@@ -197,6 +202,8 @@ fun AppDetailsContent(
         Column(
             modifier = Modifier
                 .padding(innerPadding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -266,67 +273,37 @@ fun AppDetailsContent(
                     )
                 }
             }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
-                shape = RoundedCornerShape(20.dp),
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        text = "Last 7 days",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+            PeriodControls(
+                state = pager,
+                today = today,
+                locale = locale,
+                summary = {
+                    PeriodSummaryCard(
+                        period = pager.period,
+                        totalMillis = periodTotal,
+                        averageMillis = periodAverage,
+                        recordedEmpty = recordedDays.isEmpty(),
+                        loading = loadingEmpty,
+                        error = detailsState.error,
                     )
-                    when {
-                        detailsState.isLoading && detailsState.history.isEmpty() ->
-                            CenteredProgress()
-
-                        detailsState.error != null -> Text(
-                            text = detailsState.error,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-
-                        detailsState.history.isEmpty() -> Text("No historical usage data available.")
-
-                        else -> {
-                            SelectableBarChart(
-                                entries = correctedHistory.map { day ->
-                                    BarEntry(
-                                        id = day.date.toString(),
-                                        label = day.date.formatWeekdayShort(locale),
-                                        value = day.totalTimeInForeground.toFloat(),
-                                    )
-                                },
-                                selectedId = selectedDay?.date?.toString(),
-                                onSelected = { selectedDate = LocalDate.parse(it) },
-                                style = BarChartStyle.AppWeek,
-                            )
-                            selectedDay?.let { day ->
-                                UsageDetailCard(
-                                    title = day.date.formatWeekdayDate(locale),
-                                    subtitle = if (day.date == today) {
-                                        "Today's screen time"
-                                    } else {
-                                        "Screen time"
-                                    },
-                                    value = formatDuration(day.totalTimeInForeground),
-                                    layout = DetailCardLayout.Inline,
-                                )
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Average (previous 6 days): ${formatDuration(averageUsage)}",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-                }
+                },
+            )
+            if (pager.period == UsagePeriod.DAY) {
+                AppDayTotal(
+                    day = chartDays.first(),
+                    today = today,
+                    loading = loadingEmpty,
+                )
+            } else {
+                AppHistoryChart(
+                    days = chartDays,
+                    period = pager.period,
+                    selectedDay = selectedDay,
+                    today = today,
+                    loading = loadingEmpty,
+                    error = detailsState.error,
+                    onDaySelected = { pager.selectDate(it) },
+                )
             }
             Button(
                 onClick = {
@@ -344,6 +321,147 @@ fun AppDetailsContent(
                 )
             }
         }
+    }
+}
+
+private data class AppHistoryDay(
+    val date: LocalDate,
+    val millis: Long,
+    val recorded: Boolean,
+)
+
+private fun appHistoryDays(
+    dates: List<LocalDate>,
+    history: List<DailyAppUsage>,
+    today: LocalDate,
+    todayUsage: Long,
+): List<AppHistoryDay> {
+    val byDate = history.associateBy { it.date }
+    return dates.map { date ->
+        val stored = byDate[date]
+        val recorded = !date.isAfter(today) && (date == today || stored != null)
+        val millis = when {
+            date.isAfter(today) -> 0L
+            date == today -> todayUsage
+            stored != null -> stored.totalTimeInForeground
+            else -> 0L
+        }
+        AppHistoryDay(date, millis, recorded)
+    }
+}
+
+@Composable
+private fun AppDayTotal(
+    day: AppHistoryDay,
+    today: LocalDate,
+    loading: Boolean,
+) {
+    val locale = LocalLocale.current.platformLocale
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(chartSurfaceColor())
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = if (day.date == today) "Today" else day.date.formatWeekdayDate(locale),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        when {
+            loading -> CenteredProgress()
+            day.recorded -> Text(
+                text = formatDuration(day.millis),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            else -> Text(
+                text = "No usage data saved",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppHistoryChart(
+    days: List<AppHistoryDay>,
+    period: UsagePeriod,
+    selectedDay: AppHistoryDay?,
+    today: LocalDate,
+    loading: Boolean,
+    error: String?,
+    onDaySelected: (LocalDate) -> Unit,
+) {
+    val locale = LocalLocale.current.platformLocale
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(chartSurfaceColor())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = if (period == UsagePeriod.MONTH) "Usage by day" else "Daily screen time",
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        when {
+            loading -> CenteredProgress(height = 150.dp)
+            error != null && days.none { it.recorded } -> Text(
+                text = error,
+                color = MaterialTheme.colorScheme.error,
+            )
+            else -> {
+                SelectableBarChart(
+                    entries = days.map { day ->
+                        val selected = day.date == selectedDay?.date
+                        BarEntry(
+                            id = day.date.toString(),
+                            label = appBarLabel(day.date, period, selected, locale),
+                            value = day.millis.toFloat(),
+                            showBar = day.recorded,
+                            clickable = !day.date.isAfter(today),
+                        )
+                    },
+                    selectedId = selectedDay?.date?.toString(),
+                    onSelected = { onDaySelected(LocalDate.parse(it)) },
+                    style = BarChartStyle.HistoryDays,
+                )
+                val day = selectedDay ?: return@Column
+                UsageDetailCard(
+                    title = day.date.formatWeekdayDate(locale),
+                    subtitle = appDaySubtitle(day, today),
+                    value = if (day.recorded) formatDuration(day.millis) else "—",
+                )
+            }
+        }
+    }
+}
+
+private fun appDaySubtitle(day: AppHistoryDay, today: LocalDate): String = when {
+    !day.recorded -> "No usage data saved"
+    day.date == today -> "Today's screen time"
+    else -> "Screen time"
+}
+
+private fun appBarLabel(
+    date: LocalDate,
+    period: UsagePeriod,
+    selected: Boolean,
+    locale: java.util.Locale,
+): String = when (period) {
+    UsagePeriod.DAY -> date.formatShortDayMonth(locale)
+    UsagePeriod.WEEK -> date.formatWeekdayShort(locale)
+    UsagePeriod.MONTH -> if (date.dayOfMonth % 5 == 0 || selected) {
+        date.dayOfMonth.toString()
+    } else {
+        ""
     }
 }
 

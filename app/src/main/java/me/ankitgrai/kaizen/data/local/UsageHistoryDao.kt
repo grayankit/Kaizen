@@ -18,6 +18,15 @@ interface UsageHistoryDao {
         end: String
     ): List<DailyDeviceUsageEntity>
 
+    @Query(
+        """
+        SELECT * FROM daily_device_usage
+        WHERE date <= :end
+        ORDER BY date
+        """
+    )
+    suspend fun deviceUsageUntil(end: String): List<DailyDeviceUsageEntity>
+
     @Upsert
     suspend fun upsertDeviceDays(days: List<DailyDeviceUsageEntity>)
 
@@ -57,6 +66,18 @@ interface UsageHistoryDao {
     suspend fun appUsageBetween(
         packageName: String,
         start: String,
+        end: String
+    ): List<DailyAppUsageEntity>
+
+    @Query(
+        """
+        SELECT * FROM daily_app_usage
+        WHERE packageName = :packageName AND date <= :end
+        ORDER BY date
+        """
+    )
+    suspend fun appUsageUntil(
+        packageName: String,
         end: String
     ): List<DailyAppUsageEntity>
 

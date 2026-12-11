@@ -1,10 +1,8 @@
 package me.ankitgrai.kaizen.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,41 +12,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.ArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import me.ankitgrai.kaizen.data.reel.AppReelCount
 import me.ankitgrai.kaizen.data.reel.DailyReelCount
 import me.ankitgrai.kaizen.domain.UsagePeriod
-import me.ankitgrai.kaizen.domain.canAdvance
 import me.ankitgrai.kaizen.domain.chartDates
 import me.ankitgrai.kaizen.domain.formatWeekdayAbbrev
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.periodLabel
-import me.ankitgrai.kaizen.domain.shiftPeriod
 import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
-import me.ankitgrai.kaizen.ui.components.PeriodSelector
+import me.ankitgrai.kaizen.ui.components.PeriodControls
+import me.ankitgrai.kaizen.ui.components.rememberPeriodPagerState
 import me.ankitgrai.kaizen.ui.components.ReelAppCountList
 import me.ankitgrai.kaizen.ui.design.BackTopBar
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
@@ -66,17 +54,15 @@ fun ReelDetailScreen(
     val reelApps = LocalScreenTimeSettings.current?.reelApps ?: emptySet()
     val today = remember { LocalDate.now() }
     val locale = LocalLocale.current.platformLocale
-    var period by remember { mutableStateOf(UsagePeriod.WEEK) }
-    var periodDate by remember { mutableStateOf(today) }
-    var selectedDate by remember { mutableStateOf(today) }
+    val pager = rememberPeriodPagerState(today)
 
     LaunchedEffect(reelApps) {
         usageViewModel.refreshReel(reelApps)
     }
 
-    val chartDays = chartDates(period, periodDate)
-    val selectedApps = appsOn(reelDays, selectedDate, today)
-    val selectedCount = reelDays[selectedDate]?.sumOf { it.count } ?: 0
+    val chartDays = chartDates(pager.period, pager.periodDate)
+    val selectedApps = appsOn(reelDays, pager.selectedDate, today)
+    val selectedCount = reelDays[pager.selectedDate]?.sumOf { it.count } ?: 0
 
     Column(modifier = Modifier.fillMaxSize()) {
         BackTopBar(title = "Reel history", onBack = onBack, tintContent = false)
@@ -88,29 +74,15 @@ fun ReelDetailScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            PeriodSelector(
-                selectedPeriod = period,
-                onPeriodSelected = { choice ->
-                    period = choice
-                    periodDate = today
-                    selectedDate = today
-                },
-                modifier = Modifier.fillMaxWidth(),
+            PeriodControls(
+                state = pager,
+                today = today,
+                locale = locale,
+                spacing = 16.dp,
+                clampToToday = true,
             )
-            PeriodNavigation(
-                label = periodLabel(periodDate, period, locale),
-                canGoForward = canAdvance(periodDate, period, today),
-                onPrevious = {
-                    periodDate = shiftPeriod(periodDate, period, -1)
-                    selectedDate = periodDate.coerceAtMost(today)
-                },
-                onNext = {
-                    periodDate = shiftPeriod(periodDate, period, 1)
-                    selectedDate = periodDate.coerceAtMost(today)
-                },
-            )
-            if (period == UsagePeriod.DAY) {
-                ReelDayTotal(date = selectedDate, count = selectedCount, today = today)
+            if (pager.period == UsagePeriod.DAY) {
+                ReelDayTotal(date = pager.selectedDate, count = selectedCount, today = today)
             } else {
                 ReelBarChart(
                     days = chartDays.map { date ->
@@ -119,17 +91,17 @@ fun ReelDetailScreen(
                             count = reelDays[date]?.sumOf { it.count } ?: 0,
                         )
                     },
-                    title = periodLabel(periodDate, period, locale),
-                    period = period,
-                    selectedDate = selectedDate,
+                    title = periodLabel(pager.periodDate, pager.period, locale),
+                    period = pager.period,
+                    selectedDate = pager.selectedDate,
                     today = today,
-                    onDaySelected = { selectedDate = it },
+                    onDaySelected = { pager.selectDate(it) },
                 )
             }
             if (selectedApps.isNotEmpty()) {
                 ReelAppsCard(
                     apps = selectedApps,
-                    date = selectedDate,
+                    date = pager.selectedDate,
                     today = today,
                 )
             }
@@ -293,43 +265,4 @@ private fun reelBarLabel(
     else -> date.formatWeekdayAbbrev(locale)
 }
 
-@Composable
-private fun PeriodNavigation(
-    label: String,
-    canGoForward: Boolean,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(15.dp))
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.ArrowLeft,
-            contentDescription = "Previous period",
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.clickable(onClick = onPrevious),
-        )
-        Text(
-            text = label,
-            color = MaterialTheme.colorScheme.onPrimary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.ArrowRight,
-            contentDescription = "Next period",
-            tint = if (canGoForward) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f)
-            },
-            modifier = Modifier.clickable(enabled = canGoForward, onClick = onNext),
-        )
-    }
-}
+

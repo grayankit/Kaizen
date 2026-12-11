@@ -73,6 +73,7 @@ class UsageViewModel(
 
     private val _appDetailsState = MutableStateFlow(AppDetailsUiState())
     val appDetailsState: StateFlow<AppDetailsUiState> = _appDetailsState.asStateFlow()
+    private var appDetailsLoad = 0
 
     private val _dayAppsState = MutableStateFlow(DayAppsUiState())
     val dayAppsState: StateFlow<DayAppsUiState> = _dayAppsState.asStateFlow()
@@ -193,19 +194,16 @@ class UsageViewModel(
     }
 
     fun loadAppDetails(packageName: String) {
+        val load = ++appDetailsLoad
         viewModelScope.launch {
-            _appDetailsState.value = _appDetailsState.value.copy(
-                isLoading = _appDetailsState.value.history.isEmpty(),
-                error = null,
-            )
+            _appDetailsState.value = AppDetailsUiState(isLoading = true)
             try {
-                _appDetailsState.value = AppDetailsUiState(
-                    isLoading = false,
-                    history = repository.getAppUsageHistory(packageName, 7),
-                )
+                val history = repository.getAppUsageHistory(packageName)
+                if (load != appDetailsLoad) return@launch
+                _appDetailsState.value = AppDetailsUiState(history = history)
             } catch (exception: Exception) {
-                _appDetailsState.value = _appDetailsState.value.copy(
-                    isLoading = false,
+                if (load != appDetailsLoad) return@launch
+                _appDetailsState.value = AppDetailsUiState(
                     error = exception.message ?: "Unable to load app usage history.",
                 )
             }
