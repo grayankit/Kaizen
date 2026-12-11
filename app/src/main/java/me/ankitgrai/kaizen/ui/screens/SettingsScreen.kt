@@ -2,8 +2,7 @@ package me.ankitgrai.kaizen.ui.screens
 
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Palette
@@ -38,7 +35,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -66,6 +62,7 @@ import me.ankitgrai.kaizen.ui.settings.SettingsMenuHeader
 import me.ankitgrai.kaizen.ui.settings.SettingsMenuRow
 import me.ankitgrai.kaizen.ui.settings.SettingsMenuSwitch
 import me.ankitgrai.kaizen.ui.settings.SettingsSearchField
+import me.ankitgrai.kaizen.ui.settings.ThemePickerSheet
 import me.ankitgrai.kaizen.ui.settings.WidgetOpacityRow
 import me.ankitgrai.kaizen.ui.theme.AppThemeId
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
@@ -142,7 +139,7 @@ fun SettingsScreen(
                 onQueryChange = { query = it },
                 hint = if (page == SettingsPage.Menu) "Search settings" else "Search $title",
             )
-            Box(modifier = Modifier.padding(top = 16.dp)) {
+            Column(modifier = Modifier.padding(top = 16.dp)) {
                 when (page) {
                     SettingsPage.Menu -> SettingsMenuPage(
                         query = query,
@@ -448,53 +445,40 @@ private fun AppearancePage(
     onMode: (ThemeMode) -> Unit,
     onOled: (Boolean) -> Unit,
 ) {
-    val themes = AppThemeId.entries.filter { theme ->
-        query.isBlank() || theme.label.contains(query, ignoreCase = true)
-    }
+    var showThemePicker by remember { mutableStateOf(false) }
+    val showColors = query.isBlank() ||
+        listOf("appearance", "theme", "color", "palette", themeId.label).any {
+            it.contains(query.trim(), ignoreCase = true)
+        }
     val showMode = query.isBlank() || "mode" in query.lowercase() || mode.label.contains(query, true)
     val showOled = query.isBlank() || "oled" in query.lowercase() || "black" in query.lowercase()
-    if (themes.isEmpty() && !showMode && !showOled) {
+    if (!showColors && !showMode && !showOled) {
         SettingsEmptySearch(query)
         return
     }
-    if (themes.isNotEmpty()) {
+    if (showColors) {
         SettingsMenuHeader("Colors")
         SettingsMenuCard {
-            themes.forEachIndexed { index, theme ->
-                if (index > 0) SettingsMenuDivider()
-                val selected = theme == themeId
-                SettingsMenuRow(
-                    title = theme.label,
-                    description = if (theme == AppThemeId.Material) {
-                        "Follows your wallpaper"
-                    } else {
-                        "Dartotsu palette"
-                    },
-                    onClick = { onTheme(theme) },
-                    leading = {
-                        Box(
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(theme.previewColor())
-                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
-                        )
-                    },
-                    trailing = if (selected) {
-                        {
-                            Icon(
-                                imageVector = Icons.Outlined.Check,
-                                contentDescription = "Selected",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                )
-            }
+            SettingsCategoryRow(
+                icon = Icons.Outlined.Palette,
+                title = "Appearance",
+                description = themeId.label,
+                onClick = { showThemePicker = true },
+            )
         }
         Box(modifier = Modifier.padding(bottom = 16.dp))
+    }
+    if (showThemePicker) {
+        ThemePickerSheet(
+            selected = themeId,
+            dark = when (mode) {
+                ThemeMode.Dark -> true
+                ThemeMode.Light -> false
+                ThemeMode.System -> isSystemInDarkTheme()
+            },
+            onSelect = onTheme,
+            onDismiss = { showThemePicker = false },
+        )
     }
     if (showMode || showOled) {
         SettingsMenuHeader("Display")
@@ -592,12 +576,6 @@ private fun List<MenuItem>.matching(query: String): List<MenuItem> {
             it.description.contains(query, ignoreCase = true) ||
             it.term.contains(query, ignoreCase = true)
     }
-}
-
-@Composable
-private fun AppThemeId.previewColor() = when (this) {
-    AppThemeId.Material -> MaterialTheme.colorScheme.primary
-    else -> colorScheme(dark = true).primary
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
