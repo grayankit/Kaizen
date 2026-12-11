@@ -216,7 +216,7 @@ class UsageViewModel(
         val enabledApps = enabledReelApps
         runCatching {
             _reelCountsToday.value = reelRepository.todayByApp(enabledApps)
-            _reelDays.value = reelRepository.last7DaysByDay(enabledApps)
+            _reelDays.value = reelRepository.historyByDay(enabledApps)
         }
     }
 

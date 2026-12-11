@@ -36,17 +36,19 @@ class ReelRepository(context: Context) {
             labeled(recorded, enabledApps)
         }
 
-    suspend fun last7DaysByDay(enabledApps: Set<String>): Map<LocalDate, List<AppReelCount>> =
+    suspend fun historyByDay(enabledApps: Set<String>): Map<LocalDate, List<AppReelCount>> =
         withContext(Dispatchers.IO) {
-            val end = LocalDate.now()
-            val start = end.minusDays(6)
-            val byDate = dao.forRange(start.toString(), end.toString())
+            val today = LocalDate.now()
+            val byDate = dao.allSessions()
                 .filter { it.packageName in enabledApps }
                 .groupBy { it.date }
             val installed = ReelApps.installedChoices(appContext)
                 .associate { it.packageName to it.label }
-            (0..6).associate { offset ->
-                val date = start.plusDays(offset.toLong())
+            val dates = byDate.keys.mapNotNull { raw ->
+                runCatching { LocalDate.parse(raw) }.getOrNull()
+            }.filter { !it.isAfter(today) }.toMutableSet()
+            dates += today
+            dates.associate { date ->
                 val recorded = byDate[date.toString()]
                     .orEmpty()
                     .associate { it.packageName to it.swipeCount }

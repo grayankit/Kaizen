@@ -91,6 +91,19 @@ data class BarChartStyle(
             itemSpacing = 10.dp,
             labelGap = 10.dp,
         )
+        val ReelMonth = BarChartStyle(
+            palette = BarPalette.Muted,
+            layout = BarLayout.Plot,
+            scrollable = true,
+            chartHeight = 130.dp,
+            maxBarHeight = 130.dp,
+            barWidth = 24.dp,
+            barCorner = 7.dp,
+            equalWidthUpTo = 7,
+            fixedItemWidth = 42.dp,
+            labelStyle = BarLabelStyle.Fixed,
+            labelFontSize = 10.sp,
+        )
         val ReelWeek = BarChartStyle(
             palette = BarPalette.Muted,
             layout = BarLayout.Stacked,

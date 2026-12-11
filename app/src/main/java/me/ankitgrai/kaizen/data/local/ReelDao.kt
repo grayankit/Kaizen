@@ -20,6 +20,9 @@ interface ReelDao {
     @Query("SELECT * FROM reel_sessions WHERE date = :date")
     suspend fun forDate(date: String): List<ReelSessionEntity>
 
+    @Query("SELECT * FROM reel_sessions ORDER BY date")
+    suspend fun allSessions(): List<ReelSessionEntity>
+
     @Query(
         """
         SELECT * FROM reel_sessions
