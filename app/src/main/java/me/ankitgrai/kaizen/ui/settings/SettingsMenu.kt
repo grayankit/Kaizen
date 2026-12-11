@@ -1,5 +1,6 @@
 package me.ankitgrai.kaizen.ui.settings
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,14 +67,16 @@ internal fun SettingsSearchField(
                 singleLine = true,
                 cursorBrush = SolidColor(scheme.primary),
                 decorationBox = { inner ->
-                    if (query.isEmpty()) {
-                        Text(
-                            text = hint,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = scheme.onSurfaceVariant,
-                        )
+                    Box {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = hint,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = scheme.onSurfaceVariant,
+                            )
+                        }
+                        inner()
                     }
-                    inner()
                 },
             )
             if (query.isNotEmpty()) {
@@ -110,8 +113,9 @@ internal fun SettingsMenuCard(
         modifier = modifier.fillMaxWidth(),
         shape = MenuShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        content = content,
-    )
+    ) {
+        Column { content() }
+    }
 }
 
 @Composable
