@@ -12,11 +12,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DailyDeviceUsageEntity::class,
         DailyAppUsageEntity::class,
         HourlyDeviceUsageEntity::class,
+        HourlyAppUsageEntity::class,
+        HourlyAppCoverageEntity::class,
         ReelSessionEntity::class,
         CustomCategoryEntity::class,
         AppCategoryOverrideEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class KaizenDatabase : RoomDatabase() {
@@ -34,7 +36,13 @@ abstract class KaizenDatabase : RoomDatabase() {
                     context.applicationContext,
                     KaizenDatabase::class.java,
                     "kaizen.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                ).addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                )
                     .build()
                     .also { instance = it }
             }
@@ -105,6 +113,30 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
                 `packageName` TEXT NOT NULL,
                 `categoryName` TEXT NOT NULL,
                 PRIMARY KEY(`packageName`)
+            )
+            """.trimIndent()
+        )
+    }
+}
+
+private val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `hourly_app_usage` (
+                `date` TEXT NOT NULL,
+                `hour` INTEGER NOT NULL,
+                `packageName` TEXT NOT NULL,
+                `totalUsageMillis` INTEGER NOT NULL,
+                PRIMARY KEY(`date`, `hour`, `packageName`)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `hourly_app_coverage` (
+                `date` TEXT NOT NULL,
+                PRIMARY KEY(`date`)
             )
             """.trimIndent()
         )

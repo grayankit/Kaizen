@@ -32,6 +32,7 @@ import me.ankitgrai.kaizen.ui.components.roundedClickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,16 +49,20 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import me.ankitgrai.kaizen.data.usage.DailyAppUsage
 import me.ankitgrai.kaizen.domain.UsagePeriod
 import me.ankitgrai.kaizen.domain.chartDates
 import me.ankitgrai.kaizen.domain.formatDuration
+import me.ankitgrai.kaizen.domain.isFutureHour
 import me.ankitgrai.kaizen.domain.formatShortDayMonth
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.formatWeekdayShort
 import me.ankitgrai.kaizen.ui.components.AppIcon
 import me.ankitgrai.kaizen.ui.components.AppUsage
+import me.ankitgrai.kaizen.ui.components.HourUsageDetail
+import me.ankitgrai.kaizen.ui.components.HourlyUsageChart
 import me.ankitgrai.kaizen.ui.components.PeriodControls
 import me.ankitgrai.kaizen.ui.components.PeriodSummaryCard
 import me.ankitgrai.kaizen.ui.components.rememberPeriodPagerState
@@ -70,6 +75,7 @@ import me.ankitgrai.kaizen.ui.design.UsageDetailCard
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 import me.ankitgrai.kaizen.viewmodel.AppDetailsUiState
+import me.ankitgrai.kaizen.viewmodel.AppHoursUiState
 import me.ankitgrai.kaizen.viewmodel.UsageUiState
 import me.ankitgrai.kaizen.viewmodel.UsageViewModel
 
@@ -81,6 +87,7 @@ fun AppDetailsScreen(
 ) {
     val uiState by usageViewModel.uiState.collectAsStateWithLifecycle()
     val detailsState by usageViewModel.appDetailsState.collectAsStateWithLifecycle()
+    val hoursState by usageViewModel.appHoursState.collectAsStateWithLifecycle()
     val categories by usageViewModel.categories.collectAsStateWithLifecycle()
     val overrides by usageViewModel.categoryOverrides.collectAsStateWithLifecycle()
     val hasCustomOverride = overrides.containsKey(packageName)
@@ -94,6 +101,8 @@ fun AppDetailsScreen(
         onBack = onBack,
         uiState = uiState,
         detailsState = detailsState,
+        hoursState = hoursState,
+        onLoadHours = { date -> usageViewModel.loadAppHours(packageName, date) },
         availableCategories = categories,
         hasCustomOverride = hasCustomOverride,
         onAssignCategory = { category -> usageViewModel.setAppCategory(packageName, category) },
@@ -108,6 +117,8 @@ fun AppDetailsContent(
     onBack: () -> Unit,
     uiState: UsageUiState,
     detailsState: AppDetailsUiState,
+    hoursState: AppHoursUiState = AppHoursUiState(),
+    onLoadHours: (LocalDate) -> Unit = {},
     availableCategories: List<String> = emptyList(),
     hasCustomOverride: Boolean = false,
     onAssignCategory: (String) -> Unit = {},
@@ -126,6 +137,25 @@ fun AppDetailsContent(
     }
     val today = LocalDate.now(ZoneId.systemDefault())
     val pager = rememberPeriodPagerState(today, key = packageName)
+    var selectedHour by remember(packageName, pager.periodDate) {
+        mutableIntStateOf(if (pager.periodDate == today) LocalTime.now().hour else -1)
+    }
+    LaunchedEffect(packageName, pager.period, pager.periodDate) {
+        if (pager.period == UsagePeriod.DAY) onLoadHours(pager.periodDate)
+    }
+    LaunchedEffect(
+        pager.period,
+        pager.periodDate,
+        hoursState.packageName,
+        hoursState.date,
+        hoursState.available,
+        hoursState.hours,
+    ) {
+        if (pager.period != UsagePeriod.DAY) return@LaunchedEffect
+        if (hoursState.packageName != packageName || hoursState.date != pager.periodDate) return@LaunchedEffect
+        if (!hoursState.available || hoursState.isLoading || selectedHour >= 0) return@LaunchedEffect
+        selectedHour = hoursState.hours.maxByOrNull { it.totalUsageMillis }?.hour ?: 0
+    }
     val chartDays = appHistoryDays(
         dates = chartDates(pager.period, pager.periodDate),
         history = detailsState.history,
@@ -289,10 +319,13 @@ fun AppDetailsContent(
                 },
             )
             if (pager.period == UsagePeriod.DAY) {
-                AppDayTotal(
-                    day = chartDays.first(),
+                AppHourChart(
+                    date = pager.periodDate,
                     today = today,
-                    loading = loadingEmpty,
+                    hoursState = hoursState,
+                    packageName = packageName,
+                    selectedHour = selectedHour,
+                    onHourSelected = { selectedHour = it },
                 )
             } else {
                 AppHistoryChart(
@@ -351,37 +384,57 @@ private fun appHistoryDays(
 }
 
 @Composable
-private fun AppDayTotal(
-    day: AppHistoryDay,
+private fun AppHourChart(
+    date: LocalDate,
     today: LocalDate,
-    loading: Boolean,
+    hoursState: AppHoursUiState,
+    packageName: String,
+    selectedHour: Int,
+    onHourSelected: (Int) -> Unit,
 ) {
     val locale = LocalLocale.current.platformLocale
+    val ready = hoursState.packageName == packageName &&
+        hoursState.date == date &&
+        !hoursState.isLoading
+    val byHour = hoursState.hours.associate { it.hour to it.totalUsageMillis }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(chartSurfaceColor())
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = if (day.date == today) "Today" else day.date.formatWeekdayDate(locale),
-            style = MaterialTheme.typography.titleMedium,
+            text = "Usage by hour",
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold,
         )
         when {
-            loading -> CenteredProgress()
-            day.recorded -> Text(
-                text = formatDuration(day.millis),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            else -> Text(
-                text = "No usage data saved",
+            !ready -> CenteredProgress(height = 150.dp)
+            !hoursState.available -> Text(
+                text = "Hourly usage isn't available for this day.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            else -> {
+                HourlyUsageChart(
+                    date = date,
+                    usageByHour = byHour,
+                    selectedHour = selectedHour,
+                    today = today,
+                    onHourSelected = onHourSelected,
+                )
+                if (selectedHour in 0..23) {
+                    val recorded = !isFutureHour(date, selectedHour, today)
+                    HourUsageDetail(
+                        hour = selectedHour,
+                        usageMillis = byHour[selectedHour] ?: 0L,
+                        recorded = recorded,
+                        locale = locale,
+                    )
+                }
+            }
         }
     }
 }

@@ -83,6 +83,35 @@ interface UsageHistoryDao {
 
     @Upsert
     suspend fun upsertAppDays(days: List<DailyAppUsageEntity>)
+
+    @Query(
+        """
+        SELECT * FROM hourly_app_usage
+        WHERE packageName = :packageName AND date = :date
+        ORDER BY hour
+        """
+    )
+    suspend fun appHoursOnDate(
+        packageName: String,
+        date: String,
+    ): List<HourlyAppUsageEntity>
+
+    @Query(
+        """
+        DELETE FROM hourly_app_usage
+        WHERE date >= :start AND date <= :end
+        """
+    )
+    suspend fun deleteAppHoursBetween(start: String, end: String)
+
+    @Upsert
+    suspend fun upsertAppHours(hours: List<HourlyAppUsageEntity>)
+
+    @Query("SELECT COUNT(*) FROM hourly_app_coverage WHERE date = :date")
+    suspend fun appHourCoverageCount(date: String): Int
+
+    @Upsert
+    suspend fun upsertAppHourCoverage(days: List<HourlyAppCoverageEntity>)
 }
 
 data class AppUsageTotal(

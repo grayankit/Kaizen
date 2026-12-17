@@ -14,6 +14,18 @@ data class HourlyDeviceUsage(
     val totalUsageMillis: Long
 )
 
+data class HourlyAppUsage(
+    val date: LocalDate,
+    val hour: Int,
+    val packageName: String,
+    val totalUsageMillis: Long,
+)
+
+data class AppHourlyUsage(
+    val hours: List<HourlyAppUsage> = emptyList(),
+    val available: Boolean = false,
+)
+
 /**
  * Days the event log still covers.
  * [earliestObserved] is null when Android returned no events.
@@ -23,5 +35,6 @@ data class ObservedUsage(
     val earliestObserved: LocalDate?,
     val deviceTotals: Map<LocalDate, Long>,
     val appTotals: List<AppDayUsage>,
-    val hourTotals: List<HourlyDeviceUsage> = emptyList()
+    val hourTotals: List<HourlyDeviceUsage> = emptyList(),
+    val appHourTotals: List<HourlyAppUsage> = emptyList(),
 )

@@ -75,6 +75,10 @@ class UsageViewModel(
     val appDetailsState: StateFlow<AppDetailsUiState> = _appDetailsState.asStateFlow()
     private var appDetailsLoad = 0
 
+    private val _appHoursState = MutableStateFlow(AppHoursUiState())
+    val appHoursState: StateFlow<AppHoursUiState> = _appHoursState.asStateFlow()
+    private var appHoursLoad = 0
+
     private val _dayAppsState = MutableStateFlow(DayAppsUiState())
     val dayAppsState: StateFlow<DayAppsUiState> = _dayAppsState.asStateFlow()
 
@@ -127,6 +131,33 @@ class UsageViewModel(
 
     fun openUsageAccessSettings() {
         repository.openUsageAccessSettings()
+    }
+
+    fun loadAppHours(packageName: String, date: LocalDate) {
+        val load = ++appHoursLoad
+        viewModelScope.launch {
+            _appHoursState.value = AppHoursUiState(
+                packageName = packageName,
+                date = date,
+                isLoading = true,
+            )
+            try {
+                val usage = repository.getAppHourlyUsage(packageName, date)
+                if (load != appHoursLoad) return@launch
+                _appHoursState.value = AppHoursUiState(
+                    packageName = packageName,
+                    date = date,
+                    hours = usage.hours,
+                    available = usage.available,
+                )
+            } catch (_: Exception) {
+                if (load != appHoursLoad) return@launch
+                _appHoursState.value = AppHoursUiState(
+                    packageName = packageName,
+                    date = date,
+                )
+            }
+        }
     }
 
     fun loadDayHours(date: LocalDate) {

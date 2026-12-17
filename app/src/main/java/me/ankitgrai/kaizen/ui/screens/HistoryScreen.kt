@@ -40,13 +40,13 @@ import me.ankitgrai.kaizen.data.usage.HourlyDeviceUsage
 import me.ankitgrai.kaizen.domain.UsagePeriod
 import me.ankitgrai.kaizen.domain.chartDates
 import me.ankitgrai.kaizen.domain.formatDuration
-import me.ankitgrai.kaizen.domain.formatHourRange
 import me.ankitgrai.kaizen.domain.formatShortDayMonth
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.formatWeekdayShort
-import me.ankitgrai.kaizen.domain.hourTickLabel
 import me.ankitgrai.kaizen.domain.isFutureHour
 import me.ankitgrai.kaizen.domain.periodLabel
+import me.ankitgrai.kaizen.ui.components.HourUsageDetail
+import me.ankitgrai.kaizen.ui.components.HourlyUsageChart
 import me.ankitgrai.kaizen.ui.components.KaizenPullToRefresh
 import me.ankitgrai.kaizen.ui.components.PeriodControls
 import me.ankitgrai.kaizen.ui.components.PeriodSummaryCard
@@ -427,30 +427,19 @@ private fun DayHistoryBody(
     }
     HourlyUsageChart(
         date = date,
-        hours = hours,
+        usageByHour = hours.associate { it.hour to it.totalUsageMillis },
         selectedHour = selectedHour,
         today = today,
         onHourSelected = onHourSelected,
     )
     if (selectedHour in 0..23) {
-        HourDetail(date, selectedHour, selectedHourUsage, today, locale)
+        HourUsageDetail(
+            hour = selectedHour,
+            usageMillis = selectedHourUsage?.totalUsageMillis,
+            recorded = hourRecorded(date, selectedHour, selectedHourUsage, today),
+            locale = locale,
+        )
     }
-}
-
-@Composable
-private fun HourDetail(
-    date: LocalDate,
-    hour: Int,
-    usage: HourlyDeviceUsage?,
-    today: LocalDate,
-    locale: java.util.Locale,
-) {
-    val recorded = hourRecorded(date, hour, usage, today)
-    UsageDetailCard(
-        title = formatHourRange(hour, locale),
-        subtitle = if (recorded) "Screen time" else "No usage yet",
-        value = hourDetailValue(recorded, usage),
-    )
 }
 
 private fun hourRecorded(
@@ -460,11 +449,6 @@ private fun hourRecorded(
     today: LocalDate,
 ): Boolean {
     return usage != null && !isFutureHour(date, hour, today)
-}
-
-private fun hourDetailValue(recorded: Boolean, usage: HourlyDeviceUsage?): String {
-    if (!recorded || usage == null) return "—"
-    return formatDuration(usage.totalUsageMillis)
 }
 
 @Composable
@@ -551,38 +535,6 @@ private fun mostUsedSubtitle(
     UsagePeriod.DAY -> "Time used on ${periodDate.formatShortDayMonth(locale)}"
     UsagePeriod.WEEK -> "Time used from $periodLabel"
     UsagePeriod.MONTH -> "Time used in $periodLabel"
-}
-
-@Composable
-private fun HourlyUsageChart(
-    date: LocalDate,
-    hours: List<HourlyDeviceUsage>,
-    selectedHour: Int,
-    today: LocalDate,
-    onHourSelected: (Int) -> Unit,
-) {
-    val byHour = hours.associateBy { it.hour }
-    val locale = LocalLocale.current.platformLocale
-    SelectableBarChart(
-        entries = (0..23).map { hour ->
-            val usage = byHour[hour]?.totalUsageMillis ?: 0L
-            val future = isFutureHour(date, hour, today)
-            BarEntry(
-                id = hour.toString(),
-                label = if (hour % 3 == 0 || hour == selectedHour) {
-                    hourTickLabel(hour, locale)
-                } else {
-                    ""
-                },
-                value = usage.toFloat(),
-                showBar = !future,
-                clickable = !future,
-            )
-        },
-        selectedId = selectedHour.toString(),
-        onSelected = { onHourSelected(it.toInt()) },
-        style = BarChartStyle.HistoryHours,
-    )
 }
 
 @Composable

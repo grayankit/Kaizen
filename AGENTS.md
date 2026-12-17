@@ -42,7 +42,7 @@ Weeks start Monday (`domain/UsageCalendar.kt`). Launchers and `NON_SCREEN_TIME` 
 
 ## Room
 
-Database version is 5. Migrations are hand-written in `KaizenDatabase.kt`. There is no destructive fallback and `exportSchema = false`. A version bump without a new `Migration` crashes existing installs.
+Database version is 6. Migrations are hand-written in `KaizenDatabase.kt`. There is no destructive fallback and `exportSchema = false`. A version bump without a new `Migration` crashes existing installs.
 
 ## Reels
 

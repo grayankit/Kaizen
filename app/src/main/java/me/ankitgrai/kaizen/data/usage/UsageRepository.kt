@@ -10,6 +10,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.ankitgrai.kaizen.data.local.DailyAppUsageEntity
 import me.ankitgrai.kaizen.data.local.DailyDeviceUsageEntity
+import me.ankitgrai.kaizen.data.local.HourlyAppCoverageEntity
+import me.ankitgrai.kaizen.data.local.HourlyAppUsageEntity
 import me.ankitgrai.kaizen.data.local.HourlyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.KaizenDatabase
 
@@ -97,6 +99,20 @@ class UsageRepository internal constructor(
             val start = end.minusDays((days - 1).toLong())
             historyDao.deviceUsageBetween(start.toString(), end.toString())
                 .map { it.toDailyDeviceUsage() }
+        }
+    }
+
+    suspend fun getAppHourlyUsage(packageName: String, date: LocalDate): AppHourlyUsage {
+        return withContext(Dispatchers.IO) {
+            refreshUsage()
+            val key = date.toString()
+            val available = historyDao.appHourCoverageCount(key) > 0
+            val hours = if (available) {
+                historyDao.appHoursOnDate(packageName, key).map { it.toHourlyAppUsage() }
+            } else {
+                emptyList()
+            }
+            AppHourlyUsage(hours = hours, available = available)
         }
     }
 
@@ -222,6 +238,25 @@ class UsageRepository internal constructor(
                         )
                     }
                 )
+                val earliest = observed.earliestObserved
+                if (earliest != null) {
+                    historyDao.deleteAppHoursBetween(earliest.toString(), today.toString())
+                    historyDao.upsertAppHours(
+                        observed.appHourTotals.map { hour ->
+                            HourlyAppUsageEntity(
+                                date = hour.date.toString(),
+                                hour = hour.hour,
+                                packageName = hour.packageName,
+                                totalUsageMillis = hour.totalUsageMillis,
+                            )
+                        }
+                    )
+                    historyDao.upsertAppHourCoverage(
+                        observed.deviceTotals.keys.map { date ->
+                            HourlyAppCoverageEntity(date.toString())
+                        }
+                    )
+                }
                 cachedToday = observed.appTotals
                     .asSequence()
                     .filter {

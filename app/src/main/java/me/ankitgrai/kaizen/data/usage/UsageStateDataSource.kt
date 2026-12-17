@@ -179,6 +179,7 @@ private class UsageSliceAccumulator(
     private val deviceSlices = mutableMapOf<LocalDate, Long>()
     private val hourSlices = mutableMapOf<Pair<LocalDate, Int>, Long>()
     private val appSlices = mutableMapOf<Pair<LocalDate, String>, Long>()
+    private val appHourSlices = mutableMapOf<Triple<LocalDate, Int, String>, Long>()
 
     fun consume(events: UsageEvents) {
         val event = UsageEvents.Event()
@@ -201,6 +202,7 @@ private class UsageSliceAccumulator(
             deviceTotals = deviceTotals(earliest),
             appTotals = appTotals(earliest),
             hourTotals = hourTotals(earliest),
+            appHourTotals = appHourTotals(earliest),
         )
     }
 
@@ -275,7 +277,7 @@ private class UsageSliceAccumulator(
         deviceSlices[date] = deviceSlices.getOrDefault(date, 0L) + slice
         val key = date to pkg
         appSlices[key] = appSlices.getOrDefault(key, 0L) + slice
-        addHourSlices(hourSlices, zone, date, from, to)
+        addHourSlices(hourSlices, appHourSlices, zone, date, pkg, from, to)
     }
 
     private fun countsAsScreenTime(date: LocalDate, pkg: String, slice: Long): Boolean {
@@ -314,6 +316,19 @@ private class UsageSliceAccumulator(
         }
     }
 
+    private fun appHourTotals(earliest: LocalDate): List<HourlyAppUsage> {
+        return appHourSlices
+            .filter { (key, millis) -> millis > 0L && observedDay(key.first, earliest) }
+            .map { (key, millis) ->
+                HourlyAppUsage(
+                    date = key.first,
+                    hour = key.second,
+                    packageName = key.third,
+                    totalUsageMillis = millis,
+                )
+            }
+    }
+
     private fun hoursOn(date: LocalDate): List<HourlyDeviceUsage> {
         return (0..23).map { hour ->
             HourlyDeviceUsage(
@@ -331,10 +346,12 @@ private class UsageSliceAccumulator(
 
 private fun addHourSlices(
     hourSlices: MutableMap<Pair<LocalDate, Int>, Long>,
+    appHourSlices: MutableMap<Triple<LocalDate, Int, String>, Long>,
     zone: ZoneId,
     date: LocalDate,
+    packageName: String,
     from: Long,
-    to: Long
+    to: Long,
 ) {
     var cursor = from
     while (cursor < to) {
@@ -346,8 +363,11 @@ private fun addHourSlices(
         val hourEnd = minOf(to, nextHour)
         val amount = hourEnd - cursor
         if (amount > 0) {
-            val key = date to zoned.hour
+            val hour = zoned.hour
+            val key = date to hour
             hourSlices[key] = (hourSlices[key] ?: 0L) + amount
+            val appKey = Triple(date, hour, packageName)
+            appHourSlices[appKey] = (appHourSlices[appKey] ?: 0L) + amount
         }
         cursor = hourEnd
     }

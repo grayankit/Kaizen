@@ -3,6 +3,7 @@ package me.ankitgrai.kaizen.viewmodel
 import java.time.LocalDate
 import me.ankitgrai.kaizen.data.usage.DailyAppUsage
 import me.ankitgrai.kaizen.data.usage.DailyDeviceUsage
+import me.ankitgrai.kaizen.data.usage.HourlyAppUsage
 import me.ankitgrai.kaizen.data.usage.HourlyDeviceUsage
 import me.ankitgrai.kaizen.ui.components.AppUsage
 
@@ -39,6 +40,14 @@ data class HistoryUiState(
     val isLoading: Boolean = false,
     val days: List<DailyDeviceUsage> = emptyList(),
     val error: String? = null,
+)
+
+data class AppHoursUiState(
+    val packageName: String? = null,
+    val date: LocalDate? = null,
+    val isLoading: Boolean = false,
+    val hours: List<HourlyAppUsage> = emptyList(),
+    val available: Boolean = false,
 )
 
 data class DayHoursUiState(
