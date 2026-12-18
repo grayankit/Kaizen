@@ -19,7 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
@@ -27,14 +29,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
+import java.time.LocalTime
 import me.ankitgrai.kaizen.data.reel.AppReelCount
 import me.ankitgrai.kaizen.data.reel.DailyReelCount
 import me.ankitgrai.kaizen.domain.UsagePeriod
 import me.ankitgrai.kaizen.domain.chartDates
+import me.ankitgrai.kaizen.domain.formatHourRange
 import me.ankitgrai.kaizen.domain.formatWeekdayAbbrev
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
+import me.ankitgrai.kaizen.domain.isFutureHour
 import me.ankitgrai.kaizen.domain.periodLabel
 import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
+import me.ankitgrai.kaizen.ui.components.HourlyUsageChart
 import me.ankitgrai.kaizen.ui.components.PeriodControls
 import me.ankitgrai.kaizen.ui.components.rememberPeriodPagerState
 import me.ankitgrai.kaizen.ui.components.ReelAppCountList
@@ -51,10 +57,14 @@ fun ReelDetailScreen(
     usageViewModel: UsageViewModel = viewModel(),
 ) {
     val reelDays by usageViewModel.reelDays.collectAsStateWithLifecycle()
+    val reelHours by usageViewModel.reelHours.collectAsStateWithLifecycle()
     val reelApps = LocalScreenTimeSettings.current?.reelApps ?: emptySet()
     val today = remember { LocalDate.now() }
     val locale = LocalLocale.current.platformLocale
     val pager = rememberPeriodPagerState(today)
+    var selectedHour by remember(pager.periodDate) {
+        mutableIntStateOf(if (pager.periodDate == today) LocalTime.now().hour else -1)
+    }
 
     LaunchedEffect(reelApps) {
         usageViewModel.refreshReel(reelApps)
@@ -63,6 +73,26 @@ fun ReelDetailScreen(
     val chartDays = chartDates(pager.period, pager.periodDate)
     val selectedApps = appsOn(reelDays, pager.selectedDate, today)
     val selectedCount = reelDays[pager.selectedDate]?.sumOf { it.count } ?: 0
+    val dayHours = reelHours.byDate[pager.selectedDate].orEmpty()
+    val hoursAvailable = reelHoursAvailable(
+        date = pager.selectedDate,
+        today = today,
+        tracked = pager.selectedDate in reelHours.trackedDates,
+        dayCount = selectedCount,
+    )
+    val hourSum = dayHours.values.sumOf { apps -> apps.sumOf { it.count } }
+    LaunchedEffect(pager.periodDate, dayHours, hoursAvailable) {
+        if (selectedHour >= 0 || !hoursAvailable) return@LaunchedEffect
+        selectedHour = dayHours
+            .maxByOrNull { (_, apps) -> apps.sumOf { it.count } }
+            ?.key
+            ?: 0
+    }
+    val shownApps = if (hoursAvailable && pager.period == UsagePeriod.DAY && selectedHour in 0..23) {
+        dayHours[selectedHour] ?: selectedApps.map { it.copy(count = 0) }
+    } else {
+        selectedApps
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         BackTopBar(title = "Reel history", onBack = onBack, tintContent = false)
@@ -83,6 +113,20 @@ fun ReelDetailScreen(
             )
             if (pager.period == UsagePeriod.DAY) {
                 ReelDayTotal(date = pager.selectedDate, count = selectedCount, today = today)
+                if (hoursAvailable) {
+                    ReelHourChart(
+                        date = pager.selectedDate,
+                        today = today,
+                        countsByHour = dayHours.mapValues { (_, apps) ->
+                            apps.sumOf { it.count }
+                        },
+                        selectedHour = selectedHour,
+                        onHourSelected = { selectedHour = it },
+                        partial = selectedCount > hourSum,
+                    )
+                } else {
+                    ReelHoursUnavailable()
+                }
             } else {
                 ReelBarChart(
                     days = chartDays.map { date ->
@@ -98,15 +142,30 @@ fun ReelDetailScreen(
                     onDaySelected = { pager.selectDate(it) },
                 )
             }
-            if (selectedApps.isNotEmpty()) {
+            if (shownApps.isNotEmpty()) {
                 ReelAppsCard(
-                    apps = selectedApps,
+                    apps = shownApps,
                     date = pager.selectedDate,
                     today = today,
+                    hour = if (hoursAvailable && pager.period == UsagePeriod.DAY) {
+                        selectedHour
+                    } else {
+                        null
+                    },
                 )
             }
         }
     }
+}
+
+private fun reelHoursAvailable(
+    date: LocalDate,
+    today: LocalDate,
+    tracked: Boolean,
+    dayCount: Int,
+): Boolean {
+    if (date.isAfter(today)) return false
+    return date == today || tracked || dayCount == 0
 }
 
 private fun appsOn(
@@ -151,6 +210,7 @@ private fun ReelAppsCard(
     apps: List<AppReelCount>,
     date: LocalDate,
     today: LocalDate,
+    hour: Int? = null,
     modifier: Modifier = Modifier,
 ) {
     val locale = LocalLocale.current.platformLocale
@@ -166,12 +226,91 @@ private fun ReelAppsCard(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = if (date == today) "Today" else date.formatWeekdayDate(locale),
+                text = when {
+                    hour != null && hour in 0..23 -> formatHourRange(hour, locale)
+                    date == today -> "Today"
+                    else -> date.formatWeekdayDate(locale)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(16.dp))
             ReelAppCountList(apps = apps)
+        }
+    }
+}
+
+@Composable
+private fun ReelHoursUnavailable() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = chartSurfaceColor()),
+    ) {
+        Text(
+            text = "Hourly reel counts aren't available for this day.",
+            modifier = Modifier.padding(20.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ReelHourChart(
+    date: LocalDate,
+    today: LocalDate,
+    countsByHour: Map<Int, Int>,
+    selectedHour: Int,
+    onHourSelected: (Int) -> Unit,
+    partial: Boolean,
+) {
+    val locale = LocalLocale.current.platformLocale
+    val recorded = selectedHour in 0..23 && !isFutureHour(date, selectedHour, today)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = chartSurfaceColor()),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(
+                text = "Reels by hour",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            HourlyUsageChart(
+                date = date,
+                usageByHour = countsByHour.mapValues { (_, count) -> count.toLong() },
+                selectedHour = selectedHour,
+                today = today,
+                onHourSelected = onHourSelected,
+            )
+            if (selectedHour in 0..23) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = formatHourRange(selectedHour, locale),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = if (recorded) {
+                        (countsByHour[selectedHour] ?: 0).toString()
+                    } else {
+                        "—"
+                    },
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (partial) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Earlier swipes weren't saved by hour.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

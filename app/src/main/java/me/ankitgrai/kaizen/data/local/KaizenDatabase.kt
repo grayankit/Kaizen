@@ -15,10 +15,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         HourlyAppUsageEntity::class,
         HourlyAppCoverageEntity::class,
         ReelSessionEntity::class,
+        ReelHourEntity::class,
         CustomCategoryEntity::class,
         AppCategoryOverrideEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class KaizenDatabase : RoomDatabase() {
@@ -42,6 +43,7 @@ abstract class KaizenDatabase : RoomDatabase() {
                     MIGRATION_3_4,
                     MIGRATION_4_5,
                     MIGRATION_5_6,
+                    MIGRATION_6_7,
                 )
                     .build()
                     .also { instance = it }
@@ -137,6 +139,22 @@ private val MIGRATION_5_6 = object : Migration(5, 6) {
             CREATE TABLE IF NOT EXISTS `hourly_app_coverage` (
                 `date` TEXT NOT NULL,
                 PRIMARY KEY(`date`)
+            )
+            """.trimIndent()
+        )
+    }
+}
+
+private val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `reel_hour_counts` (
+                `date` TEXT NOT NULL,
+                `hour` INTEGER NOT NULL,
+                `packageName` TEXT NOT NULL,
+                `swipeCount` INTEGER NOT NULL,
+                PRIMARY KEY(`date`, `hour`, `packageName`)
             )
             """.trimIndent()
         )

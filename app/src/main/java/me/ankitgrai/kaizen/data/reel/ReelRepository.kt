@@ -2,12 +2,14 @@ package me.ankitgrai.kaizen.data.reel
 
 import android.content.Context
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.comparisons.compareByDescending
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.ankitgrai.kaizen.data.local.KaizenDatabase
+import me.ankitgrai.kaizen.data.local.ReelHourEntity
 import me.ankitgrai.kaizen.data.local.ReelSessionEntity
 
 class ReelRepository(context: Context) {
@@ -16,10 +18,14 @@ class ReelRepository(context: Context) {
     private val writes = Mutex()
 
     suspend fun recordSwipe(packageName: String) = withContext(Dispatchers.IO) {
-        val date = LocalDate.now().toString()
+        val now = LocalDateTime.now()
+        val date = now.toLocalDate().toString()
+        val hour = now.hour
         writes.withLock {
             val next = (dao.swipeCount(date, packageName) ?: 0) + 1
             dao.upsert(listOf(ReelSessionEntity(date, packageName, next)))
+            val hourNext = (dao.hourSwipeCount(date, hour, packageName) ?: 0) + 1
+            dao.upsertHours(listOf(ReelHourEntity(date, hour, packageName, hourNext)))
         }
     }
 
@@ -54,6 +60,32 @@ class ReelRepository(context: Context) {
                     .associate { it.packageName to it.swipeCount }
                 date to labeled(recorded, enabledApps, installed)
             }
+        }
+
+    suspend fun historyByHour(enabledApps: Set<String>): ReelHourHistory =
+        withContext(Dispatchers.IO) {
+            val rows = dao.allHours()
+            val tracked = rows.mapNotNull { row ->
+                runCatching { LocalDate.parse(row.date) }.getOrNull()
+            }.toSet()
+            val installed = ReelApps.installedChoices(appContext)
+                .associate { it.packageName to it.label }
+            val byDate = rows
+                .filter { it.packageName in enabledApps }
+                .groupBy { runCatching { LocalDate.parse(it.date) }.getOrNull() }
+                .mapNotNull { (date, dayRows) ->
+                    if (date == null) return@mapNotNull null
+                    val byHour = dayRows.groupBy { it.hour }.mapValues { (_, hourRows) ->
+                        labeled(
+                            hourRows.associate { it.packageName to it.swipeCount },
+                            enabledApps,
+                            installed,
+                        )
+                    }
+                    date to byHour
+                }
+                .toMap()
+            ReelHourHistory(trackedDates = tracked, byDate = byDate)
         }
 
     private fun labeled(

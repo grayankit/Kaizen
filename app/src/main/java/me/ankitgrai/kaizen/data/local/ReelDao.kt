@@ -31,4 +31,18 @@ interface ReelDao {
         """
     )
     suspend fun forRange(start: String, end: String): List<ReelSessionEntity>
+
+    @Query(
+        """
+        SELECT swipeCount FROM reel_hour_counts
+        WHERE date = :date AND hour = :hour AND packageName = :packageName
+        """
+    )
+    suspend fun hourSwipeCount(date: String, hour: Int, packageName: String): Int?
+
+    @Upsert
+    suspend fun upsertHours(rows: List<ReelHourEntity>)
+
+    @Query("SELECT * FROM reel_hour_counts")
+    suspend fun allHours(): List<ReelHourEntity>
 }

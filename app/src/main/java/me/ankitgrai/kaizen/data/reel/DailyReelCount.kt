@@ -14,6 +14,11 @@ data class AppReelCount(
     val label: String = packageName,
 )
 
+data class ReelHourHistory(
+    val trackedDates: Set<LocalDate> = emptySet(),
+    val byDate: Map<LocalDate, Map<Int, List<AppReelCount>>> = emptyMap(),
+)
+
 internal fun visibleReelApps(
     enabledApps: Set<String>,
     installedApps: Set<String>,

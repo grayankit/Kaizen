@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import me.ankitgrai.kaizen.AppGraph
 import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
 import me.ankitgrai.kaizen.data.reel.AppReelCount
+import me.ankitgrai.kaizen.data.reel.ReelHourHistory
 import me.ankitgrai.kaizen.data.reel.ReelRepository
 import me.ankitgrai.kaizen.data.usage.AppUsageInfo
 import me.ankitgrai.kaizen.domain.AppCategory
@@ -96,6 +97,9 @@ class UsageViewModel(
 
     private val _reelDays = MutableStateFlow<Map<LocalDate, List<AppReelCount>>>(emptyMap())
     val reelDays: StateFlow<Map<LocalDate, List<AppReelCount>>> = _reelDays.asStateFlow()
+
+    private val _reelHours = MutableStateFlow(ReelHourHistory())
+    val reelHours: StateFlow<ReelHourHistory> = _reelHours.asStateFlow()
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
@@ -246,6 +250,7 @@ class UsageViewModel(
         runCatching {
             _reelCountsToday.value = reelRepository.todayByApp(enabledApps)
             _reelDays.value = reelRepository.historyByDay(enabledApps)
+            _reelHours.value = reelRepository.historyByHour(enabledApps)
         }
     }
 
