@@ -73,7 +73,7 @@ import me.ankitgrai.kaizen.viewmodel.UsageViewModel
 import me.ankitgrai.kaizen.widget.WidgetSettings
 import me.ankitgrai.kaizen.widget.WidgetUpdater
 
-private enum class SettingsPage {
+enum class SettingsPage {
     Menu,
     ScreenTime,
     Reels,
@@ -84,6 +84,8 @@ private enum class SettingsPage {
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
+    page: SettingsPage = SettingsPage.Menu,
+    onOpenPage: (SettingsPage) -> Unit = {},
     onManageCategories: () -> Unit = {},
     usageViewModel: UsageViewModel = viewModel(),
 ) {
@@ -91,7 +93,6 @@ fun SettingsScreen(
     val screenTime = LocalScreenTimeSettings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var page by remember { mutableStateOf(SettingsPage.Menu) }
     var query by remember { mutableStateOf("") }
     var showTargetDialog by remember { mutableStateOf(false) }
     var widgetOpacity by remember { mutableIntStateOf(WidgetSettings.readOpacityPercent(context)) }
@@ -119,14 +120,7 @@ fun SettingsScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         BackTopBar(
             title = title,
-            onBack = {
-                if (page == SettingsPage.Menu) {
-                    onBack()
-                } else {
-                    page = SettingsPage.Menu
-                    query = ""
-                }
-            },
+            onBack = onBack,
         )
         Column(
             modifier = Modifier
@@ -148,10 +142,7 @@ fun SettingsScreen(
                         themeLabel = settings.themeId.label,
                         modeLabel = settings.mode.label,
                         widgetOpacity = widgetOpacity,
-                        onOpen = {
-                            page = it
-                            query = ""
-                        },
+                        onOpen = onOpenPage,
                     )
                     SettingsPage.ScreenTime -> ScreenTimePage(
                         query = query,
