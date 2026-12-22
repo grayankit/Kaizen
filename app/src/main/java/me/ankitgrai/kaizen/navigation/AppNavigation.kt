@@ -6,12 +6,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -26,30 +21,31 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.navigationevent.NavigationEvent
-import androidx.navigationevent.NavigationEventTransitionState
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventHandler
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import me.ankitgrai.kaizen.ui.components.CurrentScreen
 import me.ankitgrai.kaizen.ui.components.FloatingNavigationBar
 import me.ankitgrai.kaizen.ui.screens.AppDetailsScreen
@@ -64,7 +60,7 @@ import me.ankitgrai.kaizen.ui.screens.SplashScreen
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
 import me.ankitgrai.kaizen.viewmodel.UsageViewModel
 
-private object Routes{
+private object Routes {
     const val SPLASH = "splash"
     const val OVERVIEW = "overview"
     const val APPS = "apps"
@@ -88,8 +84,8 @@ private object Routes{
 }
 
 @Composable
-fun AppNavigation(){
-    val navController  = rememberNavController()
+fun AppNavigation() {
+    val navController = rememberNavController()
     val usageViewModel: UsageViewModel = viewModel()
     val openTab: (CurrentScreen) -> Unit = { destination ->
         val route = when (destination) {
@@ -110,137 +106,135 @@ fun AppNavigation(){
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing.exclude(WindowInsets.navigationBars)
-    ) {
-        innerPadding ->
-        val backSlide = rememberBackSlide(navController)
-        NavHost(
-            navController = navController,
-            startDestination = Routes.SPLASH,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            enterTransition = { tabEnter(initialState, targetState) },
-            exitTransition = { tabExit(initialState, targetState) },
-            // scaleOut is what keeps a hold in preview. A plain slide runs to the end and
-            // looks like the page already changed. The visible motion is the progress slide.
-            popEnterTransition = { EnterTransition.None },
-            popExitTransition = { revealAnchor() },
-            predictivePopEnterTransition = { EnterTransition.None },
-            predictivePopExitTransition = { revealAnchor() },
-        ) {
-            // Splash is the first screen shown. No top/bottom bar on it.
-            composable(Routes.SPLASH) {
-                SplashScreen(
-                    onSplashFinished = {
-                        navController.navigate(Routes.OVERVIEW) {
-                            // Remove splash from the back stack so pressing Back
-                            // from Overview exits the app instead of returning here
-                            popUpTo(Routes.SPLASH) { inclusive = true }
+    ) { innerPadding ->
+        BackPreviewHost(navController) {
+            NavHost(
+                navController = navController,
+                startDestination = Routes.SPLASH,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                enterTransition = { pageEnter(isForward(initialState, targetState)) },
+                exitTransition = { pageExit(isForward(initialState, targetState)) },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { backExit() },
+                predictivePopEnterTransition = { EnterTransition.None },
+                predictivePopExitTransition = { backExit() },
+            ) {
+                // Splash is the first screen shown. No top/bottom bar on it.
+                composable(Routes.SPLASH) {
+                    SplashScreen(
+                        onSplashFinished = {
+                            navController.navigate(Routes.OVERVIEW) {
+                                // Remove splash from the back stack so pressing Back
+                                // from Overview exits the app instead of returning here
+                                popUpTo(Routes.SPLASH) { inclusive = true }
+                            }
+                        }
+                    )
+                }
+                composable(Routes.OVERVIEW) {
+                    ScreenSurface {
+                        TabDestination(CurrentScreen.Overview, openTab) {
+                            OverviewScreen(
+                                usageViewModel = usageViewModel,
+                                onAppClick = { packageName ->
+                                    navController.navigate(
+                                        "app_details/${Uri.encode(packageName)}"
+                                    )
+                                },
+                                onOpenSettings = {
+                                    navController.navigate(Routes.SETTINGS)
+                                },
+                                onSeeReelHistory = {
+                                    navController.navigate(Routes.REELS)
+                                },
+                            )
                         }
                     }
-                )
-            }
-            composable(Routes.OVERVIEW) { entry ->
-                ScreenSurface(entry.id, backSlide) {
-                TabDestination(CurrentScreen.Overview, openTab) {
-                    OverviewScreen(
-                        usageViewModel = usageViewModel,
-                        onAppClick = { packageName ->
-                            navController.navigate(
-                                "app_details/${Uri.encode(packageName)}"
-                            )
-                        },
-                        onOpenSettings = {
-                            navController.navigate(Routes.SETTINGS)
-                        },
-                        onSeeReelHistory = {
-                            navController.navigate(Routes.REELS)
-                        },
-                    )
                 }
-                }
-            }
-            composable(Routes.REELS) { entry ->
-                ScreenSurface(entry.id, backSlide) {
-                    ReelDetailScreen(
-                        onBack = { navController.popBackStack() },
-                        usageViewModel = usageViewModel,
-                    )
-                }
-            }
-            for ((route, page) in listOf(
-                Routes.SETTINGS to SettingsPage.Menu,
-                Routes.SETTINGS_SCREEN_TIME to SettingsPage.ScreenTime,
-                Routes.SETTINGS_REELS to SettingsPage.Reels,
-                Routes.SETTINGS_APPEARANCE to SettingsPage.Appearance,
-                Routes.SETTINGS_WIDGETS to SettingsPage.Widgets,
-            )) {
-                composable(route) { entry ->
-                    ScreenSurface(entry.id, backSlide) {
-                        SettingsScreen(
-                            page = page,
+                composable(Routes.REELS) {
+                    ScreenSurface {
+                        ReelDetailScreen(
                             onBack = { navController.popBackStack() },
-                            onOpenPage = { next ->
-                                navController.navigate(Routes.settings(next)) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            onManageCategories = {
-                                navController.navigate(Routes.MANAGE_CATEGORIES)
-                            },
                             usageViewModel = usageViewModel,
                         )
                     }
                 }
-            }
-            composable(Routes.MANAGE_CATEGORIES) { entry ->
-                ScreenSurface(entry.id, backSlide) {
-                    ManageCategoriesScreen(
-                        onBack = { navController.popBackStack() },
-                        usageViewModel = usageViewModel,
-                    )
-                }
-            }
-            composable(Routes.APPS) { entry ->
-                ScreenSurface(entry.id, backSlide) {
-                TabDestination(CurrentScreen.Apps, openTab) {
-                    AppsScreen(
-                        usageViewModel = usageViewModel,
-                        onAppClick = { packageName ->
-                            navController.navigate(
-                                "app_details/${Uri.encode(packageName)}"
+                for ((route, page) in listOf(
+                    Routes.SETTINGS to SettingsPage.Menu,
+                    Routes.SETTINGS_SCREEN_TIME to SettingsPage.ScreenTime,
+                    Routes.SETTINGS_REELS to SettingsPage.Reels,
+                    Routes.SETTINGS_APPEARANCE to SettingsPage.Appearance,
+                    Routes.SETTINGS_WIDGETS to SettingsPage.Widgets,
+                )) {
+                    composable(route) {
+                        ScreenSurface {
+                            SettingsScreen(
+                                page = page,
+                                onBack = { navController.popBackStack() },
+                                onOpenPage = { next ->
+                                    navController.navigate(Routes.settings(next)) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                onManageCategories = {
+                                    navController.navigate(Routes.MANAGE_CATEGORIES)
+                                },
+                                usageViewModel = usageViewModel,
                             )
                         }
-                    )
-                }
-                }
-            }
-            composable(
-                route = Routes.APP_DETAILS,
-                arguments = listOf(
-                    navArgument("packageName") {
-                        type = NavType.StringType
                     }
-                )
-            ) { backStackEntry ->
-                val packageName = Uri.decode(
-                    backStackEntry.arguments?.getString("packageName").orEmpty()
-                )
-
-                ScreenSurface(backStackEntry.id, backSlide) {
-                    AppDetailsScreen(
-                        packageName = packageName,
-                        onBack = {
-                            navController.popBackStack()
-                        },
-                        usageViewModel = usageViewModel
-                    )
                 }
-            }
-            composable(Routes.HISTORY) { entry ->
-                ScreenSurface(entry.id, backSlide) {
-                    TabDestination(CurrentScreen.History, openTab) {
-                        HistoryScreen(usageViewModel = usageViewModel)
+                composable(Routes.MANAGE_CATEGORIES) {
+                    ScreenSurface {
+                        ManageCategoriesScreen(
+                            onBack = { navController.popBackStack() },
+                            usageViewModel = usageViewModel,
+                        )
+                    }
+                }
+                composable(Routes.APPS) {
+                    ScreenSurface {
+                        TabDestination(CurrentScreen.Apps, openTab) {
+                            AppsScreen(
+                                usageViewModel = usageViewModel,
+                                onAppClick = { packageName ->
+                                    navController.navigate(
+                                        "app_details/${Uri.encode(packageName)}"
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+                composable(
+                    route = Routes.APP_DETAILS,
+                    arguments = listOf(
+                        navArgument("packageName") {
+                            type = NavType.StringType
+                        }
+                    )
+                ) { backStackEntry ->
+                    val packageName = Uri.decode(
+                        backStackEntry.arguments?.getString("packageName").orEmpty()
+                    )
+
+                    ScreenSurface {
+                        AppDetailsScreen(
+                            packageName = packageName,
+                            onBack = {
+                                navController.popBackStack()
+                            },
+                            usageViewModel = usageViewModel
+                        )
+                    }
+                }
+                composable(Routes.HISTORY) {
+                    ScreenSurface {
+                        TabDestination(CurrentScreen.History, openTab) {
+                            HistoryScreen(usageViewModel = usageViewModel)
+                        }
                     }
                 }
             }
@@ -254,11 +248,7 @@ private fun TabDestination(
     onScreenSelected: (CurrentScreen) -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    Box(Modifier.fillMaxSize()) {
         content()
         FloatingNavigationBar(
             selectedDestination = selected,
@@ -270,6 +260,7 @@ private fun TabDestination(
         )
     }
 }
+
 private fun tabIndex(route: String?): Int? = when (route) {
     Routes.OVERVIEW -> 0
     Routes.APPS -> 1
@@ -277,93 +268,135 @@ private fun tabIndex(route: String?): Int? = when (route) {
     else -> null
 }
 
-private fun tabEnter(
-    initial: NavBackStackEntry,
-    target: NavBackStackEntry
-): EnterTransition {
+// Tab switches move in the direction of the tab bar; pushes and deeper navigation
+// always move forward.
+private fun isForward(initial: NavBackStackEntry, target: NavBackStackEntry): Boolean {
     val from = tabIndex(initial.destination.route)
     val to = tabIndex(target.destination.route)
-    if (from == null || to == null) return fadeIn(tween(220))
-    val forward = to > from
-    return slideInHorizontally(
-        animationSpec = tween(280, easing = FastOutSlowInEasing),
-        initialOffsetX = { fullWidth -> if (forward) fullWidth / 5 else -fullWidth / 5 }
-    ) + fadeIn(tween(200))
+    return from == null || to == null || to >= from
 }
 
-private fun tabExit(
-    initial: NavBackStackEntry,
-    target: NavBackStackEntry
-): ExitTransition {
-    val from = tabIndex(initial.destination.route)
-    val to = tabIndex(target.destination.route)
-    if (from == null || to == null) return fadeOut(tween(180))
-    val forward = to > from
-    return slideOutHorizontally(
-        animationSpec = tween(280, easing = FastOutSlowInEasing),
-        targetOffsetX = { fullWidth -> if (forward) -fullWidth / 6 else fullWidth / 6 }
-    ) + fadeOut(tween(160))
-}
+// Every navigation in the app uses the same horizontal page slide. Pushing moves the
+// new page in from the trailing edge while the old page exits to the leading edge.
+// Going back slides the current page out to the trailing edge, uncovering the previous
+// page from the leading edge. Back transitions are seekable, so predictive back holds
+// the slide at the gesture progress.
+private const val PAGE_DURATION_MS = 280
 
+// Predictive back reports progress up to 1.0 even while the gesture is still held.
+// Mapping that onto the first part of the back slide keeps both pages visible during a
+// hold; releasing then finishes the same slide.
+private const val BACK_PREVIEW_PROGRESS = 0.35f
+
+private fun pageEnter(forward: Boolean): EnterTransition = slideInHorizontally(
+    animationSpec = tween(PAGE_DURATION_MS, easing = FastOutSlowInEasing),
+    initialOffsetX = { fullWidth -> if (forward) fullWidth else -fullWidth },
+)
+
+private fun pageExit(forward: Boolean): ExitTransition = slideOutHorizontally(
+    animationSpec = tween(PAGE_DURATION_MS, easing = FastOutSlowInEasing),
+    targetOffsetX = { fullWidth -> if (forward) -fullWidth else fullWidth },
+)
+
+private fun backExit(): ExitTransition = slideOutHorizontally(
+    animationSpec = tween(PAGE_DURATION_MS, easing = FastOutSlowInEasing),
+    targetOffsetX = { fullWidth -> fullWidth },
+)
+
+// NavHost receives back events through a root dispatcher fed by a bridge, so the
+// progress can be capped for the held predictive back preview without changing how
+// the system decides to complete or cancel the gesture.
 @Composable
-private fun ScreenSurface(
-    entryId: String,
-    slide: BackSlide,
+private fun BackPreviewHost(
+    navController: NavHostController,
     content: @Composable () -> Unit,
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                if (entryId == slide.entryId && slide.fraction != 0f) {
-                    translationX = slide.sign * slide.fraction * size.width * 0.28f
-                }
-            }
-            .background(MaterialTheme.colorScheme.background)
+    val parentOwner = checkNotNull(LocalNavigationEventDispatcherOwner.current) {
+        "No NavigationEventDispatcherOwner provided via LocalNavigationEventDispatcherOwner"
+    }
+    val previewOwner = rememberNavigationEventDispatcherOwner(parent = null)
+    val backStack by navController.currentBackStack.collectAsStateWithLifecycle()
+    // The graph root is a synthetic entry with a null route, so a single real
+    // destination still reports size 2. Only destinations the user navigated to count.
+    val hasBackEntry = backStack.count { it.destination.route != null } > 1
+    val bridge = remember(
+        parentOwner.navigationEventDispatcher,
+        previewOwner.navigationEventDispatcher,
     ) {
+        BackPreviewBridge(
+            source = parentOwner.navigationEventDispatcher,
+            target = previewOwner.navigationEventDispatcher,
+        )
+    }
+    DisposableEffect(bridge) {
+        bridge.install()
+        onDispose { bridge.uninstall() }
+    }
+    SideEffect {
+        bridge.isEnabled = hasBackEntry
+    }
+    CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides previewOwner) {
         content()
     }
 }
 
-private fun revealAnchor(): ExitTransition = scaleOut(
-    targetScale = 0.94f,
-    transformOrigin = TransformOrigin(pivotFractionX = 1f, pivotFractionY = 0.5f),
+private class BackPreviewBridge(
+    private val source: NavigationEventDispatcher,
+    private val target: NavigationEventDispatcher,
+) {
+    private val input = object : NavigationEventInput() {
+        fun started(event: NavigationEvent) = dispatchOnBackStarted(event.scaledForPreview())
+        fun progressed(event: NavigationEvent) = dispatchOnBackProgressed(event.scaledForPreview())
+        fun completed() = dispatchOnBackCompleted()
+        fun cancelled() = dispatchOnBackCancelled()
+    }
+
+    private val handler = object : NavigationEventHandler<NavigationEventInfo>(
+        initialInfo = NavigationEventInfo.None,
+        isBackEnabled = false,
+    ) {
+        override fun onBackStarted(event: NavigationEvent) = input.started(event)
+        override fun onBackProgressed(event: NavigationEvent) = input.progressed(event)
+        override fun onBackCompleted() = input.completed()
+        override fun onBackCancelled() = input.cancelled()
+    }
+
+    var isEnabled: Boolean
+        get() = handler.isBackEnabled
+        set(value) {
+            handler.isBackEnabled = value
+        }
+
+    fun install() {
+        target.addInput(input, NavigationEventDispatcher.PRIORITY_DEFAULT)
+        source.addHandler(handler, NavigationEventDispatcher.PRIORITY_DEFAULT)
+    }
+
+    fun uninstall() {
+        handler.remove()
+        target.removeInput(input)
+    }
+}
+
+private fun NavigationEvent.scaledForPreview(): NavigationEvent = NavigationEvent(
+    swipeEdge = swipeEdge,
+    progress = progress.coerceIn(0f, BACK_PREVIEW_PROGRESS),
+    touchX = touchX,
+    touchY = touchY,
+    frameTimeMillis = frameTimeMillis,
 )
 
-private class BackSlide(
-    val entryId: String?,
-    val fraction: Float,
-    val sign: Int,
-)
-
+// Screens are transparent, so each destination paints its own opaque background to
+// stay solid while it slides over the previous page.
 @Composable
-private fun rememberBackSlide(navController: androidx.navigation.NavHostController): BackSlide {
-    val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
-    val gesture = if (dispatcher == null) {
-        NavigationEventTransitionState.Idle
-    } else {
-        dispatcher.transitionState.collectAsStateWithLifecycle().value
+private fun ScreenSurface(content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        content()
     }
-    val currentId = navController.currentBackStackEntryAsState().value?.id
-    var ownerId by remember { mutableStateOf<String?>(null) }
-    var sign by remember { mutableIntStateOf(1) }
-    val tracking = gesture is NavigationEventTransitionState.InProgress &&
-        gesture.direction == NavigationEventTransitionState.TRANSITIONING_BACK &&
-        navController.previousBackStackEntry != null
-    val progress = if (tracking) {
-        ownerId = currentId
-        sign = if (gesture.latestEvent.swipeEdge == NavigationEvent.EDGE_RIGHT) -1 else 1
-        gesture.latestEvent.progress
-    } else {
-        0f
-    }
-    val fraction by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = if (tracking) snap() else tween(180),
-        label = "predictiveSlide",
-    )
-    if (!tracking && fraction == 0f) ownerId = null
-    return BackSlide(ownerId, fraction, sign)
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
@@ -374,4 +407,3 @@ private fun AppNavigationPreview() {
         AppNavigation()
     }
 }
-
