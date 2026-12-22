@@ -68,6 +68,7 @@ import me.ankitgrai.kaizen.viewmodel.UsageViewModel
 
 @Composable
 fun HistoryScreen(
+    onAppClick: (String) -> Unit = {},
     usageViewModel: UsageViewModel = viewModel(),
 ) {
     val historyState by usageViewModel.historyState.collectAsStateWithLifecycle()
@@ -88,6 +89,7 @@ fun HistoryScreen(
         onRefresh = { scope.launch { usageViewModel.refreshAll() } },
         onLoadDayHours = usageViewModel::loadDayHours,
         onLoadMostUsedForPeriod = usageViewModel::loadMostUsedForPeriod,
+        onAppClick = onAppClick,
     )
 }
 
@@ -100,6 +102,7 @@ fun HistoryContent(
     onRefresh: () -> Unit = {},
     onLoadDayHours: (LocalDate) -> Unit = {},
     onLoadMostUsedForPeriod: (LocalDate, LocalDate) -> Unit = { _, _ -> },
+    onAppClick: (String) -> Unit = {},
 ) {
     val today = LocalDate.now()
     val locale = LocalLocale.current.platformLocale
@@ -182,6 +185,7 @@ fun HistoryContent(
                 periodStart = period.periodStart,
                 periodEnd = period.periodEnd,
                 locale = locale,
+                onAppClick = onAppClick,
             )
             Spacer(modifier = Modifier.height(12.dp))
         }
@@ -494,6 +498,7 @@ private fun HistoryMostUsedCard(
     periodStart: LocalDate,
     periodEnd: LocalDate,
     locale: java.util.Locale,
+    onAppClick: (String) -> Unit,
 ) {
     val ready = periodAppsState.startDate == periodStart &&
         periodAppsState.endDate == periodEnd
@@ -520,6 +525,9 @@ private fun HistoryMostUsedCard(
             apps = periodAppsState.apps,
             isLoading = !ready || periodAppsState.isLoading,
             emptyText = "No app usage recorded for this period.",
+            onAppClick = { app ->
+                if (app.packageName.isNotBlank()) onAppClick(app.packageName)
+            },
             itemSpacing = 12.dp,
             emptyFontSize = 12.sp,
         )

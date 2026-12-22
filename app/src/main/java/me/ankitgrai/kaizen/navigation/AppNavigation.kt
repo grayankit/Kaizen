@@ -233,7 +233,14 @@ fun AppNavigation() {
                 composable(Routes.HISTORY) {
                     ScreenSurface {
                         TabDestination(CurrentScreen.History, openTab) {
-                            HistoryScreen(usageViewModel = usageViewModel)
+                            HistoryScreen(
+                                usageViewModel = usageViewModel,
+                                onAppClick = { packageName ->
+                                    navController.navigate(
+                                        "app_details/${Uri.encode(packageName)}"
+                                    )
+                                },
+                            )
                         }
                     }
                 }
