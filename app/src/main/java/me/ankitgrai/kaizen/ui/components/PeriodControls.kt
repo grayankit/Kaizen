@@ -2,6 +2,7 @@ package me.ankitgrai.kaizen.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -56,6 +57,12 @@ class PeriodPagerState internal constructor(
     fun selectDate(date: LocalDate) {
         selectedDate = date
     }
+
+    fun jumpTo(date: LocalDate, today: LocalDate) {
+        val chosen = date.coerceAtMost(today)
+        periodDate = chosen
+        selectedDate = chosen
+    }
 }
 
 @Composable
@@ -77,23 +84,48 @@ fun PeriodControls(
     clampToToday: Boolean = false,
     summary: (@Composable () -> Unit)? = null,
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(spacing),
-    ) {
-        PeriodSelector(
-            selectedPeriod = state.period,
-            onPeriodSelected = { state.selectPeriod(it, today) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        summary?.invoke()
-        PeriodNavigation(
-            label = periodLabel(state.periodDate, state.period, locale),
-            canGoForward = canAdvance(state.periodDate, state.period, today),
-            onPrevious = { state.shift(-1, today, clampToToday) },
-            onNext = { state.shift(1, today, clampToToday) },
-        )
+    val label = periodLabel(state.periodDate, state.period, locale)
+    var picking by remember { mutableStateOf(false) }
+    Box {
+        Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(spacing),
+        ) {
+            PeriodSelector(
+                selectedPeriod = state.period,
+                onPeriodSelected = { state.selectPeriod(it, today) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            summary?.invoke()
+            PeriodNavigation(
+                label = label,
+                canGoForward = canAdvance(state.periodDate, state.period, today),
+                onPrevious = { state.shift(-1, today, clampToToday) },
+                onNext = { state.shift(1, today, clampToToday) },
+                onPick = { picking = true },
+                pickDescription = pickDescription(state.period, label),
+            )
+        }
+        if (picking) {
+            PeriodPickerSheet(
+                period = state.period,
+                selected = state.selectedDate,
+                today = today,
+                locale = locale,
+                onSelect = { date ->
+                    state.jumpTo(date, today)
+                    picking = false
+                },
+                onDismiss = { picking = false },
+            )
+        }
     }
+}
+
+private fun pickDescription(period: UsagePeriod, label: String): String = when (period) {
+    UsagePeriod.DAY -> "Choose a day, $label"
+    UsagePeriod.WEEK -> "Choose a week, $label"
+    UsagePeriod.MONTH -> "Choose a month, $label"
 }
 
 @Composable

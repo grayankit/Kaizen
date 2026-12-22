@@ -3,6 +3,7 @@ package me.ankitgrai.kaizen.domain
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -92,4 +93,42 @@ fun periodLabel(date: LocalDate, period: UsagePeriod, locale: Locale): String = 
         "${start.formatDayMonth(locale)} – ${end.formatDayMonth(locale)}"
     }
     UsagePeriod.MONTH -> date.formatMonthYear(locale)
+}
+
+private const val CALENDAR_CELLS = 42
+
+/** Monday-aligned month grid, including leading and trailing days from adjacent months. */
+fun monthGrid(month: YearMonth): List<LocalDate> {
+    val first = month.atDay(1)
+    val lead = (first.dayOfWeek.value - DayOfWeek.MONDAY.value).toLong()
+    val start = first.minusDays(lead)
+    return List(CALENDAR_CELLS) { start.plusDays(it.toLong()) }
+}
+
+fun sameWeek(first: LocalDate, second: LocalDate): Boolean =
+    first.with(DayOfWeek.MONDAY) == second.with(DayOfWeek.MONDAY)
+
+fun canPageToMonth(month: YearMonth, today: LocalDate): Boolean =
+    !month.atDay(1).isAfter(today)
+
+fun canPageToYear(year: Int, today: LocalDate): Boolean = year <= today.year
+
+/**
+ * Date a picker selection should land on.
+ * Month picks keep the current day-of-month when that day exists. Nothing lands after [today].
+ */
+fun dateForPick(
+    period: UsagePeriod,
+    tapped: LocalDate,
+    preferred: LocalDate,
+    today: LocalDate,
+): LocalDate {
+    val chosen = when (period) {
+        UsagePeriod.DAY, UsagePeriod.WEEK -> tapped
+        UsagePeriod.MONTH -> {
+            val month = YearMonth.from(tapped)
+            month.atDay(preferred.dayOfMonth.coerceAtMost(month.lengthOfMonth()))
+        }
+    }
+    return chosen.coerceAtMost(today)
 }

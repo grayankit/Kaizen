@@ -1,7 +1,9 @@
 package me.ankitgrai.kaizen.domain
 
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -64,6 +66,53 @@ class UsageFormatTest {
         assertEquals("17 Nov 2026", periodLabel(tuesday, UsagePeriod.DAY, locale))
         assertEquals("16 Nov – 22 Nov", periodLabel(tuesday, UsagePeriod.WEEK, locale))
         assertEquals("November 2026", periodLabel(tuesday, UsagePeriod.MONTH, locale))
+    }
+
+    @Test
+    fun monthGridIsSixMondayWeeks() {
+        val grid = monthGrid(YearMonth.of(2026, 11))
+        assertEquals(42, grid.size)
+        assertEquals(LocalDate.of(2026, 10, 26), grid.first())
+        assertEquals(DayOfWeek.MONDAY, grid.first().dayOfWeek)
+        assertEquals(DayOfWeek.SUNDAY, grid.last().dayOfWeek)
+        assertEquals(LocalDate.of(2026, 11, 1), grid[6])
+        assertTrue((1..30).all { day -> LocalDate.of(2026, 11, day) in grid })
+    }
+
+    @Test
+    fun sameWeekCrossesMonthBoundary() {
+        assertTrue(sameWeek(LocalDate.of(2026, 10, 26), LocalDate.of(2026, 11, 1)))
+        assertFalse(sameWeek(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 2)))
+    }
+
+    @Test
+    fun pickerCannotOpenAFutureMonthOrYear() {
+        assertFalse(canPageToMonth(YearMonth.of(2026, 12), tuesday))
+        assertTrue(canPageToMonth(YearMonth.of(2026, 11), tuesday))
+        assertTrue(canPageToMonth(YearMonth.of(2026, 10), tuesday))
+        assertFalse(canPageToYear(2027, tuesday))
+        assertTrue(canPageToYear(2026, tuesday))
+    }
+
+    @Test
+    fun dateForPickStaysInsideTheMonthAndToday() {
+        val preferred = LocalDate.of(2026, 1, 31)
+        assertEquals(
+            LocalDate.of(2026, 2, 28),
+            dateForPick(UsagePeriod.MONTH, LocalDate.of(2026, 2, 1), preferred, tuesday),
+        )
+        assertEquals(
+            tuesday,
+            dateForPick(UsagePeriod.MONTH, LocalDate.of(2026, 12, 1), preferred, tuesday),
+        )
+        assertEquals(
+            LocalDate.of(2026, 11, 10),
+            dateForPick(UsagePeriod.DAY, LocalDate.of(2026, 11, 10), preferred, tuesday),
+        )
+        assertEquals(
+            tuesday,
+            dateForPick(UsagePeriod.WEEK, LocalDate.of(2026, 11, 20), preferred, tuesday),
+        )
     }
 
     @Test
