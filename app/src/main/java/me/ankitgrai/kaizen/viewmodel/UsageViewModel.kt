@@ -272,7 +272,7 @@ class UsageViewModel(
         )
         try {
             val usage = repository.refreshUsage(force)
-            val installed = repository.getInstalledApps()
+            val installed = repository.getInstalledApps(force = true)
             val usageDays = repository.getDailyDeviceUsage(days = 2)
             val overrides = categoryRepository.getAppCategoryOverrides()
             val today = LocalDate.now()

@@ -41,9 +41,9 @@ class UsageRepository internal constructor(
     }
     suspend fun getTodayUsage(): List<AppUsageInfo> = refreshUsage()
 
-    suspend fun getInstalledApps(): List<InstalledAppInfo> {
+    suspend fun getInstalledApps(force: Boolean = false): List<InstalledAppInfo> {
         return withContext(Dispatchers.IO) {
-            installedCache?.let { return@withContext it }
+            if (!force) installedCache?.let { return@withContext it }
             val packageManager = appContext.packageManager
             val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_LAUNCHER)
