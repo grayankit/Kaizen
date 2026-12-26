@@ -28,6 +28,8 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK
         uses: actions/setup-java@v6
@@ -99,6 +101,65 @@ jobs:
             sha256sum "kaizen-${version}.apk" "kaizen-${version}.aab" mapping.txt > SHA256SUMS
           )
 
+      - name: Prepare release notes
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/release-notes.md"
+          python3 - "$RELEASE_TAG" > "$notes" <<'PY'
+          from pathlib import Path
+          import sys
+
+          tag = sys.argv[1]
+          version = tag.removeprefix("v")
+          path = Path("CHANGELOG.md")
+          if path.exists():
+              capture = False
+              out = []
+              for line in path.read_text().splitlines():
+                  if line.startswith("## "):
+                      if capture:
+                          break
+                      heading = line[3:].strip()
+                      if heading.startswith("["):
+                          end = heading.find("]")
+                          token = heading[1:end] if end != -1 else heading
+                      else:
+                          token = heading.split()[0] if heading.split() else ""
+                      capture = token in (tag, version)
+                      continue
+                  if capture:
+                      out.append(line)
+              text = "\n".join(out).strip()
+              if text:
+                  sys.stdout.write(text + "\n")
+          PY
+          prev="$(git describe --tags --abbrev=0 "${RELEASE_TAG}^" 2>/dev/null || true)"
+          if [ ! -s "$notes" ]; then
+            echo "No CHANGELOG.md entry found for $RELEASE_TAG; generating from commit history." >&2
+            {
+              echo "## Changes"
+              echo
+              if [ -n "$prev" ]; then
+                echo "Changes since \`$prev\`:"
+                echo
+                git log --reverse --no-merges --pretty=format:"- %s (%h)" "$prev..$RELEASE_TAG"
+              else
+                git log --reverse --no-merges --pretty=format:"- %s (%h)" "$RELEASE_TAG"
+              fi
+              echo
+            } > "$notes"
+          fi
+          if [ -n "$prev" ]; then
+            printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' \
+              "$GITHUB_REPOSITORY" "$prev" "$RELEASE_TAG" >> "$notes"
+          fi
+          cat "$notes"
+          echo "NOTES_FILE=$notes" >> "$GITHUB_ENV"
+
       - name: Publish GitHub Release
         shell: bash
         env:
@@ -109,8 +170,11 @@ jobs:
           version="${RELEASE_TAG#v}"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" dist/* --clobber
+            gh release edit "$RELEASE_TAG" \
+              --title "Kaizen ${version}" \
+              --notes-file "$NOTES_FILE"
           else
             gh release create "$RELEASE_TAG" dist/* \
               --title "Kaizen ${version}" \
-              --generate-notes
+              --notes-file "$NOTES_FILE"
           fi

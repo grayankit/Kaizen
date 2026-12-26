@@ -32,6 +32,8 @@ Keep `android.disallowKotlinSourceSets=false` in `gradle.properties`. KSP 2.2.10
 
 Release signing is applied only when `KEYSTORE_FILE` is set. Then `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` are required. Keystores are gitignored.
 
+Every tagged release needs a matching section in `CHANGELOG.md` (`## [X.Y.Z] - YYYY-MM-DD`). The release workflow publishes that section as the GitHub release notes and falls back to commit history if the section is missing. Push a `vMAJOR.MINOR.PATCH` tag to trigger a release; do not create the tag before the changelog and `main` are pushed.
+
 ## Usage data
 
 `AppGraph` is the process-wide `UsageRepository` and `CategoryRepository`. Screens and widgets must use it. A second repository walks `UsageStats` on its own and splits the 60s snapshot.
