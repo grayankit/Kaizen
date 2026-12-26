@@ -64,6 +64,13 @@ class PeriodPagerState internal constructor(
         periodDate = chosen
         selectedDate = chosen
     }
+
+    fun jumpToDay(date: LocalDate, today: LocalDate) {
+        val chosen = date.coerceAtMost(today)
+        period = UsagePeriod.DAY
+        periodDate = chosen
+        selectedDate = chosen
+    }
 }
 
 @Composable

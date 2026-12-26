@@ -156,6 +156,13 @@ fun HistoryContent(
                     )
                 },
             )
+            HistoryHeatmapCard(
+                days = historyState.days,
+                selectedDate = pager.selectedDate,
+                today = today,
+                locale = locale,
+                onDaySelected = { pager.jumpToDay(it, today) },
+            )
             HistoryChartCard(
                 historyState = historyState,
                 selectedPeriod = pager.period,
