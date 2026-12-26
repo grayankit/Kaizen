@@ -44,8 +44,9 @@ class PeriodPagerState internal constructor(
 
     fun selectPeriod(choice: UsagePeriod, today: LocalDate) {
         period = choice
-        periodDate = today
-        selectedDate = today
+        val chosen = selectedDate.coerceAtMost(today)
+        periodDate = chosen
+        selectedDate = chosen
     }
 
     fun shift(steps: Long, today: LocalDate, clampToToday: Boolean = false) {

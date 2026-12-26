@@ -1,0 +1,124 @@
+package me.ankitgrai.kaizen.data.usage
+
+import java.time.LocalDate
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UsageAccumulatorTest {
+    private val zone = ZoneId.of("UTC")
+    private val day = LocalDate.of(2026, 1, 1)
+
+    private fun startOf(date: LocalDate): Long =
+        date.atStartOfDay(zone).toInstant().toEpochMilli()
+
+    private fun accumulator(
+        windowStart: LocalDate = day,
+        today: LocalDate = day,
+        now: Long = startOf(day) + 60_000L,
+    ) = UsageSliceAccumulator(
+        zone = zone,
+        windowStart = windowStart,
+        today = today,
+        windowStartMillis = startOf(windowStart),
+        now = now,
+    )
+
+    @Test
+    fun countsForegroundTimeWhileScreenIsOn() {
+        val base = startOf(day)
+        val acc = accumulator(now = base + 20_000L)
+        acc.onEvent(base + 1_000L, UsageEventType.SCREEN_INTERACTIVE, "")
+        acc.onEvent(base + 2_000L, UsageEventType.ACTIVITY_RESUMED, "com.example.app")
+        acc.onEvent(base + 12_000L, UsageEventType.ACTIVITY_PAUSED, "com.example.app")
+        acc.onEvent(base + 13_000L, UsageEventType.SCREEN_NON_INTERACTIVE, "")
+        acc.finish()
+
+        val observed = acc.toObservedUsage()
+        assertEquals(day, observed.earliestObserved)
+        assertEquals(10_000L, observed.deviceTotals[day])
+        assertEquals(
+            listOf(AppDayUsage(day, "com.example.app", 10_000L)),
+            observed.appTotals,
+        )
+    }
+
+    @Test
+    fun screenOffStopsCountingUntilScreenComesBack() {
+        val base = startOf(day)
+        val acc = accumulator(now = base + 10_000L)
+        acc.onEvent(base + 1_000L, UsageEventType.SCREEN_INTERACTIVE, "")
+        acc.onEvent(base + 2_000L, UsageEventType.ACTIVITY_RESUMED, "com.example.app")
+        acc.onEvent(base + 5_000L, UsageEventType.SCREEN_NON_INTERACTIVE, "")
+        acc.onEvent(base + 7_000L, UsageEventType.SCREEN_INTERACTIVE, "")
+        acc.onEvent(base + 8_000L, UsageEventType.ACTIVITY_PAUSED, "com.example.app")
+        acc.finish()
+
+        val observed = acc.toObservedUsage()
+        assertEquals(4_000L, observed.deviceTotals[day])
+        assertEquals(4_000L, observed.appTotals.single().totalUsageMillis)
+    }
+
+    @Test
+    fun splitsUsageAcrossMidnight() {
+        val nextDay = day.plusDays(1)
+        val midnight = startOf(nextDay)
+        val acc = accumulator(
+            today = nextDay,
+            now = midnight + 10_000L,
+        )
+        acc.onEvent(midnight - 10_000L, UsageEventType.SCREEN_INTERACTIVE, "")
+        acc.onEvent(midnight - 10_000L, UsageEventType.ACTIVITY_RESUMED, "com.example.app")
+        acc.onEvent(midnight + 5_000L, UsageEventType.ACTIVITY_PAUSED, "com.example.app")
+        acc.finish()
+
+        val observed = acc.toObservedUsage()
+        assertEquals(10_000L, observed.deviceTotals[day])
+        assertEquals(5_000L, observed.deviceTotals[nextDay])
+        assertEquals(
+            listOf(
+                AppDayUsage(day, "com.example.app", 10_000L),
+                AppDayUsage(nextDay, "com.example.app", 5_000L),
+            ).sortedBy { it.date },
+            observed.appTotals.sortedBy { it.date },
+        )
+    }
+
+    @Test
+    fun excludesNonScreenPackagesAndKeepsQuietObservedDays() {
+        val base = startOf(day)
+        val today = day.plusDays(2)
+        val acc = accumulator(
+            today = today,
+            now = startOf(day.plusDays(3)) - 1L,
+        )
+        acc.onEvent(base + 1_000L, UsageEventType.SCREEN_INTERACTIVE, "")
+        acc.onEvent(base + 2_000L, UsageEventType.ACTIVITY_RESUMED, "com.android.systemui")
+        acc.onEvent(base + 5_000L, UsageEventType.ACTIVITY_PAUSED, "com.android.systemui")
+        acc.onEvent(base + 6_000L, UsageEventType.ACTIVITY_RESUMED, "com.example.app")
+        acc.onEvent(base + 7_000L, UsageEventType.ACTIVITY_PAUSED, "com.example.app")
+        acc.finish()
+
+        val observed = acc.toObservedUsage()
+        assertEquals(day, observed.earliestObserved)
+        assertEquals(setOf(day, day.plusDays(1), today), observed.deviceTotals.keys)
+        assertEquals(1_000L, observed.deviceTotals[day])
+        assertEquals(0L, observed.deviceTotals[day.plusDays(1)])
+        assertEquals(0L, observed.deviceTotals[today])
+        assertEquals(
+            listOf(AppDayUsage(day, "com.example.app", 1_000L)),
+            observed.appTotals,
+        )
+        assertTrue(observed.appTotals.none { it.packageName == "com.android.systemui" })
+    }
+
+    @Test
+    fun noEventsMeansNoObservedDays() {
+        val observed = accumulator().apply { finish() }.toObservedUsage()
+        assertNull(observed.earliestObserved)
+        assertTrue(observed.deviceTotals.isEmpty())
+        assertTrue(observed.appTotals.isEmpty())
+    }
+}

@@ -21,12 +21,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -100,7 +105,7 @@ data class BarChartStyle(
             barWidth = 24.dp,
             barCorner = 7.dp,
             equalWidthUpTo = 7,
-            fixedItemWidth = 42.dp,
+            fixedItemWidth = 48.dp,
             labelStyle = BarLabelStyle.Fixed,
             labelFontSize = 10.sp,
         )
@@ -122,7 +127,7 @@ data class BarChartStyle(
             barWidth = 24.dp,
             barCorner = 7.dp,
             equalWidthUpTo = 7,
-            fixedItemWidth = 42.dp,
+            fixedItemWidth = 48.dp,
             labelStyle = BarLabelStyle.Fixed,
             labelFontSize = 10.sp,
         )
@@ -134,7 +139,7 @@ data class BarChartStyle(
             maxBarHeight = 130.dp,
             barWidth = 16.dp,
             barCorner = 6.dp,
-            fixedItemWidth = 32.dp,
+            fixedItemWidth = 48.dp,
             clickCorner = 10.dp,
             labelStyle = BarLabelStyle.Fixed,
             labelFontSize = 9.sp,
@@ -215,9 +220,7 @@ private fun RowScope.StackedBar(
                     Modifier
                 },
             )
-            .semantics {
-                entry.contentDescription?.let { contentDescription = it }
-            },
+            .barSemantics(entry, selected, clickable),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Bottom,
     ) {
@@ -286,10 +289,22 @@ private fun PlotChart(
         } else {
             style.fixedItemWidth
         }
+        val scrollState = rememberScrollState()
+        val selectedIndex = entries.indexOfFirst { it.id == selectedId }
+        val density = LocalDensity.current
+        val itemWidthPx = with(density) { itemWidth.toPx() }
+        val viewportPx = with(density) { maxWidth.toPx() }
+        LaunchedEffect(selectedId, entries.size, scrollState.maxValue, itemWidthPx, viewportPx) {
+            if (selectedIndex >= 0 && scrollState.maxValue > 0) {
+                val target = (itemWidthPx * selectedIndex -
+                    (viewportPx - itemWidthPx) / 2f).toInt()
+                scrollState.animateScrollTo(target.coerceIn(0, scrollState.maxValue))
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+                .horizontalScroll(scrollState),
             verticalAlignment = Alignment.Top,
         ) {
             entries.forEach { entry ->
@@ -329,6 +344,7 @@ private fun PlotBar(
                     Modifier
                 },
             )
+            .barSemantics(entry, selected, clickable)
             .background(
                 if (highlight) {
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
@@ -363,6 +379,16 @@ private fun PlotBar(
         Spacer(modifier = Modifier.height(8.dp))
         BarLabel(entry.label, selected, style)
     }
+}
+
+private fun Modifier.barSemantics(
+    entry: BarEntry,
+    selected: Boolean,
+    clickable: Boolean,
+): Modifier = semantics(mergeDescendants = true) {
+    entry.contentDescription?.let { contentDescription = it }
+    if (clickable) role = Role.Button
+    this.selected = selected
 }
 
 @Composable

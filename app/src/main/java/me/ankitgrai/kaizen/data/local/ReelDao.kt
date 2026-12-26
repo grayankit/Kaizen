@@ -43,6 +43,11 @@ interface ReelDao {
     @Upsert
     suspend fun upsertHours(rows: List<ReelHourEntity>)
 
-    @Query("SELECT * FROM reel_hour_counts")
-    suspend fun allHours(): List<ReelHourEntity>
+    @Query(
+        """
+        SELECT * FROM reel_hour_counts
+        WHERE date = :date
+        """
+    )
+    suspend fun hoursOnDate(date: String): List<ReelHourEntity>
 }

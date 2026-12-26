@@ -43,6 +43,7 @@ import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
 import me.ankitgrai.kaizen.ui.components.HourlyUsageChart
 import me.ankitgrai.kaizen.ui.components.PeriodControls
 import me.ankitgrai.kaizen.ui.components.rememberPeriodPagerState
+import me.ankitgrai.kaizen.ui.components.rememberToday
 import me.ankitgrai.kaizen.ui.components.ReelAppCountList
 import me.ankitgrai.kaizen.ui.design.BackTopBar
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
@@ -59,15 +60,19 @@ fun ReelDetailScreen(
     val reelDays by usageViewModel.reelDays.collectAsStateWithLifecycle()
     val reelHours by usageViewModel.reelHours.collectAsStateWithLifecycle()
     val reelApps = LocalScreenTimeSettings.current?.reelApps ?: emptySet()
-    val today = remember { LocalDate.now() }
+    val today = rememberToday()
     val locale = LocalLocale.current.platformLocale
     val pager = rememberPeriodPagerState(today)
     var selectedHour by remember(pager.periodDate) {
         mutableIntStateOf(if (pager.periodDate == today) LocalTime.now().hour else -1)
     }
 
-    LaunchedEffect(reelApps) {
+    LaunchedEffect(reelApps, today) {
         usageViewModel.refreshReel(reelApps)
+    }
+
+    LaunchedEffect(reelApps, pager.selectedDate, today) {
+        usageViewModel.loadReelHours(pager.selectedDate, reelApps)
     }
 
     val chartDays = chartDates(pager.period, pager.periodDate)
@@ -284,6 +289,9 @@ private fun ReelHourChart(
                 selectedHour = selectedHour,
                 today = today,
                 onHourSelected = onHourSelected,
+                valueDescription = { count ->
+                    if (count == 1L) "1 reel" else "$count reels"
+                },
             )
             if (selectedHour in 0..23) {
                 Spacer(modifier = Modifier.height(16.dp))

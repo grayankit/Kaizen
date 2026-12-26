@@ -60,6 +60,7 @@ import me.ankitgrai.kaizen.settings.formatScreenTimeTarget
 import me.ankitgrai.kaizen.ui.components.CircularUsageIndicator
 import me.ankitgrai.kaizen.ui.components.KaizenPullToRefresh
 import me.ankitgrai.kaizen.ui.components.ReelCountCard
+import me.ankitgrai.kaizen.ui.components.rememberToday
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
 import me.ankitgrai.kaizen.ui.design.BarEntry
 import me.ankitgrai.kaizen.ui.design.MostUsedApps
@@ -86,7 +87,8 @@ fun OverviewScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    val today = rememberToday()
+    var selectedDate by remember(today) { mutableStateOf(today) }
     var countingEnabled by remember { mutableStateOf(ReelSetup.isEnabled(context)) }
     val targetUsageMillis = LocalScreenTimeSettings.current?.targetMillis
         ?: (ScreenTimeSettings.DEFAULT_TARGET_MINUTES * 60_000L)
@@ -97,6 +99,10 @@ fun OverviewScreen(
         usageViewModel.refresh()
         usageViewModel.refreshHistory()
         usageViewModel.refreshReel(reelApps)
+    }
+
+    LaunchedEffect(today) {
+        usageViewModel.refresh()
     }
 
     LaunchedEffect(selectedDate, historyState.days) {
@@ -330,7 +336,7 @@ fun WeeklyUsageCard(
     onDaySelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val today = remember { LocalDate.now() }
+    val today = rememberToday()
     val locale = LocalLocale.current.platformLocale
 
     val (week, selectedDay) = remember(days, selectedDate, today) {

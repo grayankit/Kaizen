@@ -59,19 +59,6 @@ interface UsageHistoryDao {
     @Query(
         """
         SELECT * FROM daily_app_usage
-        WHERE packageName = :packageName AND date >= :start AND date <= :end
-        ORDER BY date
-        """
-    )
-    suspend fun appUsageBetween(
-        packageName: String,
-        start: String,
-        end: String
-    ): List<DailyAppUsageEntity>
-
-    @Query(
-        """
-        SELECT * FROM daily_app_usage
         WHERE packageName = :packageName AND date <= :end
         ORDER BY date
         """

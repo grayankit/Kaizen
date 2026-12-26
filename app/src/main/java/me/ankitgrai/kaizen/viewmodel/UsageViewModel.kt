@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -31,18 +32,19 @@ class UsageViewModel(
     private val categoryRepository = AppGraph.categoryRepository(application)
     private var enabledReelApps: Set<String> = emptySet()
 
-    val categories: StateFlow<List<String>> = categoryRepository.observeAllCategories()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = AppCategory.defaultCategories
-        )
-
     val customCategories: StateFlow<List<CustomCategoryEntity>> = categoryRepository.observeCustomCategories()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
             initialValue = emptyList()
+        )
+
+    val categories: StateFlow<List<String>> = customCategories
+        .map { custom -> AppCategory.defaultCategories + custom.map { it.name } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = AppCategory.defaultCategories
         )
 
     val categoryOverrides: StateFlow<Map<String, String>> = categoryRepository.observeAppCategoryOverrides()
@@ -55,23 +57,6 @@ class UsageViewModel(
     private val _uiState = MutableStateFlow(UsageUiState())
     val uiState: StateFlow<UsageUiState> = _uiState.asStateFlow()
 
-    init {
-        viewModelScope.launch {
-            categoryRepository.observeAppCategoryOverrides().collect { overrides ->
-                _uiState.update { current ->
-                    current.copy(
-                        apps = current.apps.map { app ->
-                            app.copy(category = overrides[app.packageName] ?: categorizeApp(app.packageName, app.name))
-                        },
-                        installedApps = current.installedApps.map { app ->
-                            app.copy(category = overrides[app.packageName] ?: categorizeApp(app.packageName, app.name))
-                        }
-                    )
-                }
-            }
-        }
-    }
-
     private val _appDetailsState = MutableStateFlow(AppDetailsUiState())
     val appDetailsState: StateFlow<AppDetailsUiState> = _appDetailsState.asStateFlow()
     private var appDetailsLoad = 0
@@ -82,15 +67,19 @@ class UsageViewModel(
 
     private val _dayAppsState = MutableStateFlow(DayAppsUiState())
     val dayAppsState: StateFlow<DayAppsUiState> = _dayAppsState.asStateFlow()
+    private var dayAppsLoad = 0
 
     private val _periodAppsState = MutableStateFlow(PeriodAppsUiState())
     val periodAppsState: StateFlow<PeriodAppsUiState> = _periodAppsState.asStateFlow()
+    private var periodAppsLoad = 0
 
     private val _historyState = MutableStateFlow(HistoryUiState())
     val historyState: StateFlow<HistoryUiState> = _historyState.asStateFlow()
+    private var historyLoad = 0
 
     private val _dayHoursState = MutableStateFlow(DayHoursUiState())
     val dayHoursState: StateFlow<DayHoursUiState> = _dayHoursState.asStateFlow()
+    private var dayHoursLoad = 0
 
     private val _reelCountsToday = MutableStateFlow<List<AppReelCount>>(emptyList())
     val reelCountsToday: StateFlow<List<AppReelCount>> = _reelCountsToday.asStateFlow()
@@ -100,9 +89,40 @@ class UsageViewModel(
 
     private val _reelHours = MutableStateFlow(ReelHourHistory())
     val reelHours: StateFlow<ReelHourHistory> = _reelHours.asStateFlow()
+    private var reelLoad = 0
+    private var reelHoursLoad = 0
+    private var todayLoad = 0
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            categoryOverrides.collect { overrides ->
+                _uiState.update { current ->
+                    current.copy(
+                        apps = current.apps.withCategories(overrides),
+                        installedApps = current.installedApps.withCategories(overrides)
+                    )
+                }
+                _dayAppsState.update { current ->
+                    current.copy(apps = current.apps.withCategories(overrides))
+                }
+                _periodAppsState.update { current ->
+                    current.copy(apps = current.apps.withCategories(overrides))
+                }
+            }
+        }
+    }
+
+    private fun List<AppUsage>.withCategories(
+        overrides: Map<String, String>,
+    ): List<AppUsage> = map { app ->
+        app.copy(
+            category = overrides[app.packageName]
+                ?: categorizeApp(app.packageName, app.name)
+        )
+    }
 
     fun refresh(force: Boolean = false) {
         viewModelScope.launch {
@@ -113,6 +133,19 @@ class UsageViewModel(
     fun refreshReel(enabledApps: Set<String>) {
         enabledReelApps = enabledApps
         viewModelScope.launch { refreshReelNow() }
+    }
+
+    fun loadReelHours(
+        date: LocalDate,
+        enabledApps: Set<String> = enabledReelApps,
+    ) {
+        val load = ++reelHoursLoad
+        viewModelScope.launch {
+            runCatching { reelRepository.historyByHour(date, enabledApps) }
+                .onSuccess { hours ->
+                    if (load == reelHoursLoad) _reelHours.value = hours
+                }
+        }
     }
 
     fun refreshHistory(force: Boolean = false, days: Int = 90) {
@@ -165,11 +198,12 @@ class UsageViewModel(
     }
 
     fun loadDayHours(date: LocalDate) {
+        val load = ++dayHoursLoad
         viewModelScope.launch {
             _dayHoursState.value = DayHoursUiState(date = date, isLoading = true)
             try {
                 val hours = repository.getHourlyDeviceUsage(date)
-                if (_dayHoursState.value.date != date) return@launch
+                if (load != dayHoursLoad) return@launch
                 _dayHoursState.value = DayHoursUiState(
                     date = date,
                     isLoading = false,
@@ -177,23 +211,23 @@ class UsageViewModel(
                     available = hours.isNotEmpty(),
                 )
             } catch (_: Exception) {
-                if (_dayHoursState.value.date != date) return@launch
+                if (load != dayHoursLoad) return@launch
                 _dayHoursState.value = DayHoursUiState(date = date, isLoading = false)
             }
         }
     }
 
     fun loadMostUsed(date: LocalDate, limit: Int = 5) {
+        val load = ++dayAppsLoad
         viewModelScope.launch {
             _dayAppsState.value = _dayAppsState.value.copy(date = date, isLoading = true)
             try {
                 val apps = topApps(date, date, limit)
-                if (_dayAppsState.value.date != date) return@launch
+                if (load != dayAppsLoad) return@launch
                 _dayAppsState.value = DayAppsUiState(date = date, apps = apps)
             } catch (_: Exception) {
-                if (_dayAppsState.value.date == date) {
-                    _dayAppsState.value = DayAppsUiState(date = date)
-                }
+                if (load != dayAppsLoad) return@launch
+                _dayAppsState.value = DayAppsUiState(date = date)
             }
         }
     }
@@ -203,6 +237,7 @@ class UsageViewModel(
         endDate: LocalDate,
         limit: Int = 5,
     ) {
+        val load = ++periodAppsLoad
         viewModelScope.launch {
             _periodAppsState.value = PeriodAppsUiState(
                 startDate = startDate,
@@ -211,19 +246,18 @@ class UsageViewModel(
             )
             try {
                 val apps = topApps(startDate, endDate, limit)
-                if (!isCurrentPeriod(startDate, endDate)) return@launch
+                if (load != periodAppsLoad) return@launch
                 _periodAppsState.value = PeriodAppsUiState(
                     startDate = startDate,
                     endDate = endDate,
                     apps = apps,
                 )
             } catch (_: Exception) {
-                if (isCurrentPeriod(startDate, endDate)) {
-                    _periodAppsState.value = PeriodAppsUiState(
-                        startDate = startDate,
-                        endDate = endDate,
-                    )
-                }
+                if (load != periodAppsLoad) return@launch
+                _periodAppsState.value = PeriodAppsUiState(
+                    startDate = startDate,
+                    endDate = endDate,
+                )
             }
         }
     }
@@ -246,21 +280,27 @@ class UsageViewModel(
     }
 
     private suspend fun refreshReelNow() {
+        val load = ++reelLoad
         val enabledApps = enabledReelApps
         runCatching {
-            _reelCountsToday.value = reelRepository.todayByApp(enabledApps)
-            _reelDays.value = reelRepository.historyByDay(enabledApps)
-            _reelHours.value = reelRepository.historyByHour(enabledApps)
+            val counts = reelRepository.todayByApp(enabledApps)
+            val days = reelRepository.historyByDay(enabledApps)
+            if (load != reelLoad) return
+            _reelCountsToday.value = counts
+            _reelDays.value = days
         }
     }
 
     private suspend fun refreshToday(force: Boolean) {
+        val load = ++todayLoad
         val hasAccess = repository.hasUsageAccess()
         if (!hasAccess) {
-            _uiState.value = UsageUiState(
-                hasUsageAccess = false,
-                error = "Usage access is required.",
-            )
+            if (load == todayLoad) {
+                _uiState.value = UsageUiState(
+                    hasUsageAccess = false,
+                    error = "Usage access is required.",
+                )
+            }
             return
         }
         val hasContent = _uiState.value.apps.isNotEmpty() ||
@@ -272,8 +312,11 @@ class UsageViewModel(
         )
         try {
             val usage = repository.refreshUsage(force)
+            if (load != todayLoad) return
             val installed = repository.getInstalledApps(force = true)
+            if (load != todayLoad) return
             val usageDays = repository.getDailyDeviceUsage(days = 2)
+            if (load != todayLoad) return
             val overrides = categoryRepository.getAppCategoryOverrides()
             val today = LocalDate.now()
             val screenTime = usageDays
@@ -301,6 +344,7 @@ class UsageViewModel(
                         usageByPackage[it.packageName]?.totalTimeInForeground ?: 0L
                     }.thenBy { it.name.lowercase() },
                 )
+            if (load != todayLoad) return
             _uiState.value = UsageUiState(
                 isLoading = false,
                 hasUsageAccess = true,
@@ -310,28 +354,35 @@ class UsageViewModel(
                 yesterdayUsageMillis = yesterdayUsage,
             )
         } catch (exception: Exception) {
-            _uiState.value = _uiState.value.copy(
-                isLoading = false,
-                error = exception.message ?: "Unable to load usage data.",
-            )
+            if (load == todayLoad) {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = exception.message ?: "Unable to load usage data.",
+                )
+            }
         }
     }
 
     private suspend fun refreshHistoryNow(force: Boolean, days: Int = 90) {
+        val load = ++historyLoad
         _historyState.value = _historyState.value.copy(
             isLoading = _historyState.value.days.isEmpty(),
             error = null,
         )
         try {
+            val days = repository.getDailyDeviceUsage(days, force)
+            if (load != historyLoad) return
             _historyState.value = HistoryUiState(
                 isLoading = false,
-                days = repository.getDailyDeviceUsage(days, force),
+                days = days,
             )
         } catch (exception: Exception) {
-            _historyState.value = _historyState.value.copy(
-                isLoading = false,
-                error = exception.message ?: "Unable to load usage history.",
-            )
+            if (load == historyLoad) {
+                _historyState.value = _historyState.value.copy(
+                    isLoading = false,
+                    error = exception.message ?: "Unable to load usage history.",
+                )
+            }
         }
     }
 
@@ -347,11 +398,6 @@ class UsageViewModel(
             .map { it.toAppUsage(total, overrides[it.packageName]) }
             .sortedByDescending { it.totalUsageMillis }
             .take(limit)
-    }
-
-    private fun isCurrentPeriod(startDate: LocalDate, endDate: LocalDate): Boolean {
-        return _periodAppsState.value.startDate == startDate &&
-            _periodAppsState.value.endDate == endDate
     }
 
     fun addCategory(name: String, onResult: (Result<Unit>) -> Unit = {}) {

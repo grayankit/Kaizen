@@ -28,6 +28,8 @@ object WidgetUpdater {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile
     private var lastPublishAt = 0L
+    private var publishJob: Job? = null
+    private var publishQueued = false
     private var reelPublish: Job? = null
     private var appearancePublish: Job? = null
     @Volatile
@@ -36,11 +38,36 @@ object WidgetUpdater {
     fun publish(context: Context) {
         val appContext = context.applicationContext
         if (!hasWidgets(appContext)) return
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastPublishAt < PUBLISH_DEBOUNCE_MS) return
-        lastPublishAt = now
         ensureScheduled(appContext)
-        scope.launch { update(appContext) }
+        synchronized(this) {
+            publishQueued = true
+            if (publishJob?.isActive == true) return
+            publishJob = scope.launch {
+                try {
+                    while (true) {
+                        val waitMillis = synchronized(this@WidgetUpdater) {
+                            if (!publishQueued) return@launch
+                            publishQueued = false
+                            (lastPublishAt + PUBLISH_DEBOUNCE_MS -
+                                android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                        }
+                        if (waitMillis > 0L) delay(waitMillis.milliseconds)
+                        synchronized(this@WidgetUpdater) {
+                            lastPublishAt = android.os.SystemClock.elapsedRealtime()
+                        }
+                        runCatching { update(appContext) }
+                            .onFailure { Log.e(TAG, "Failed to publish widgets", it) }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } finally {
+                    synchronized(this@WidgetUpdater) {
+                        publishJob = null
+                        if (publishQueued) publish(appContext)
+                    }
+                }
+            }
+        }
     }
 
     fun publishReel(context: Context) {

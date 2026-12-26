@@ -62,31 +62,28 @@ class ReelRepository(context: Context) {
             }
         }
 
-    suspend fun historyByHour(enabledApps: Set<String>): ReelHourHistory =
-        withContext(Dispatchers.IO) {
-            val rows = dao.allHours()
-            val tracked = rows.mapNotNull { row ->
-                runCatching { LocalDate.parse(row.date) }.getOrNull()
-            }.toSet()
-            val installed = ReelApps.installedChoices(appContext)
-                .associate { it.packageName to it.label }
-            val byDate = rows
-                .filter { it.packageName in enabledApps }
-                .groupBy { runCatching { LocalDate.parse(it.date) }.getOrNull() }
-                .mapNotNull { (date, dayRows) ->
-                    if (date == null) return@mapNotNull null
-                    val byHour = dayRows.groupBy { it.hour }.mapValues { (_, hourRows) ->
-                        labeled(
-                            hourRows.associate { it.packageName to it.swipeCount },
-                            enabledApps,
-                            installed,
-                        )
-                    }
-                    date to byHour
-                }
-                .toMap()
-            ReelHourHistory(trackedDates = tracked, byDate = byDate)
-        }
+    suspend fun historyByHour(
+        date: LocalDate,
+        enabledApps: Set<String>,
+    ): ReelHourHistory = withContext(Dispatchers.IO) {
+        val rows = dao.hoursOnDate(date.toString())
+        val installed = ReelApps.installedChoices(appContext)
+            .associate { it.packageName to it.label }
+        val matching = rows.filter { it.packageName in enabledApps }
+        val byHour = matching
+            .groupBy { it.hour }
+            .mapValues { (_, hourRows) ->
+                labeled(
+                    hourRows.associate { it.packageName to it.swipeCount },
+                    enabledApps,
+                    installed,
+                )
+            }
+        ReelHourHistory(
+            trackedDates = if (rows.isNotEmpty()) setOf(date) else emptySet(),
+            byDate = if (matching.isNotEmpty()) mapOf(date to byHour) else emptyMap(),
+        )
+    }
 
     private fun labeled(
         recorded: Map<String, Int>,

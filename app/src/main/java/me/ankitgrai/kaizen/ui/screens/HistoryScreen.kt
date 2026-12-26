@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.DayOfWeek
@@ -51,6 +53,7 @@ import me.ankitgrai.kaizen.ui.components.KaizenPullToRefresh
 import me.ankitgrai.kaizen.ui.components.PeriodControls
 import me.ankitgrai.kaizen.ui.components.PeriodSummaryCard
 import me.ankitgrai.kaizen.ui.components.rememberPeriodPagerState
+import me.ankitgrai.kaizen.ui.components.rememberToday
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
 import me.ankitgrai.kaizen.ui.design.BarEntry
 import me.ankitgrai.kaizen.ui.design.CenteredProgress
@@ -76,9 +79,13 @@ fun HistoryScreen(
     val periodAppsState by usageViewModel.periodAppsState.collectAsStateWithLifecycle()
     val isRefreshing by usageViewModel.isRefreshing.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    var refreshVersion by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) {
-        usageViewModel.refreshHistory()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch {
+            usageViewModel.refreshHistory()
+            refreshVersion++
+        }
     }
 
     HistoryContent(
@@ -86,10 +93,16 @@ fun HistoryScreen(
         dayHoursState = dayHoursState,
         periodAppsState = periodAppsState,
         isRefreshing = isRefreshing,
-        onRefresh = { scope.launch { usageViewModel.refreshAll() } },
+        onRefresh = {
+            scope.launch {
+                usageViewModel.refreshAll()
+                refreshVersion++
+            }
+        },
         onLoadDayHours = usageViewModel::loadDayHours,
         onLoadMostUsedForPeriod = usageViewModel::loadMostUsedForPeriod,
         onAppClick = onAppClick,
+        refreshVersion = refreshVersion,
     )
 }
 
@@ -103,8 +116,9 @@ fun HistoryContent(
     onLoadDayHours: (LocalDate) -> Unit = {},
     onLoadMostUsedForPeriod: (LocalDate, LocalDate) -> Unit = { _, _ -> },
     onAppClick: (String) -> Unit = {},
+    refreshVersion: Int = 0,
 ) {
-    val today = LocalDate.now()
+    val today = rememberToday()
     val locale = LocalLocale.current.platformLocale
     val pager = rememberPeriodPagerState(today)
     var selectedHour by remember(pager.periodDate) {
@@ -129,6 +143,7 @@ fun HistoryContent(
         onLoadDayHours = onLoadDayHours,
         onLoadMostUsedForPeriod = onLoadMostUsedForPeriod,
         onSelectHour = { selectedHour = it },
+        refreshVersion = refreshVersion,
     )
 
     KaizenPullToRefresh(
@@ -268,14 +283,15 @@ private fun SyncHistoryLoads(
     onLoadDayHours: (LocalDate) -> Unit,
     onLoadMostUsedForPeriod: (LocalDate, LocalDate) -> Unit,
     onSelectHour: (Int) -> Unit,
+    refreshVersion: Int,
 ) {
-    LaunchedEffect(selectedPeriod, periodDate, historyDays) {
+    LaunchedEffect(selectedPeriod, periodDate, historyDays, refreshVersion) {
         if (selectedPeriod == UsagePeriod.DAY) onLoadDayHours(periodDate)
     }
     LaunchedEffect(periodDate, dayHoursState.date, dayHoursState.hours, selectedPeriod) {
         selectBusiestHour(selectedPeriod, periodDate, dayHoursState, selectedHour, onSelectHour)
     }
-    LaunchedEffect(periodStart, periodEnd) {
+    LaunchedEffect(periodStart, periodEnd, historyDays, refreshVersion) {
         onLoadMostUsedForPeriod(periodStart, periodEnd)
     }
 }
@@ -571,6 +587,9 @@ private fun HistoryUsageChart(
                 value = day.totalUsageMillis.toFloat(),
                 showBar = day.recorded,
                 clickable = !day.date.isAfter(today),
+                contentDescription = "${day.date.formatWeekdayDate(locale)}, ${
+                    if (day.recorded) formatDuration(day.totalUsageMillis) else "No usage data"
+                }",
             )
         },
         selectedId = selectedDate?.toString(),

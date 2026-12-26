@@ -31,6 +31,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.font.FontWeight
@@ -144,6 +148,10 @@ private fun NavigationItem(
             .width(width)
             .height(ItemHeight)
             .roundedClickable(CircleShape, onClick = onClick)
+            .semantics {
+                role = Role.Tab
+                this.selected = selected
+            }
             .padding(start = 13.dp, end = 13.dp),
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically

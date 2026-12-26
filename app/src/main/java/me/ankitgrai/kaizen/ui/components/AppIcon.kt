@@ -23,12 +23,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.core.graphics.createBitmap
 
 private object IconCache {
-    private val bitmaps = mutableMapOf<String, Bitmap>()
+    private val bitmaps = ConcurrentHashMap<String, Bitmap>()
 
     fun get(packageName: String): Bitmap? = bitmaps[packageName]
 

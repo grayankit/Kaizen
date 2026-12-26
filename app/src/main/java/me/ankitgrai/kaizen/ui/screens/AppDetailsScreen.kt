@@ -7,9 +7,11 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,11 +48,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
 import me.ankitgrai.kaizen.data.usage.DailyAppUsage
 import me.ankitgrai.kaizen.domain.UsagePeriod
 import me.ankitgrai.kaizen.domain.chartDates
@@ -66,6 +69,7 @@ import me.ankitgrai.kaizen.ui.components.HourlyUsageChart
 import me.ankitgrai.kaizen.ui.components.PeriodControls
 import me.ankitgrai.kaizen.ui.components.PeriodSummaryCard
 import me.ankitgrai.kaizen.ui.components.rememberPeriodPagerState
+import me.ankitgrai.kaizen.ui.components.rememberToday
 import me.ankitgrai.kaizen.ui.design.BackTopBar
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
 import me.ankitgrai.kaizen.ui.design.BarEntry
@@ -93,6 +97,11 @@ fun AppDetailsScreen(
     val hasCustomOverride = overrides.containsKey(packageName)
 
     LaunchedEffect(packageName) {
+        usageViewModel.loadAppDetails(packageName)
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        usageViewModel.refresh()
         usageViewModel.loadAppDetails(packageName)
     }
 
@@ -135,7 +144,7 @@ fun AppDetailsContent(
     } else {
         0f
     }
-    val today = LocalDate.now(ZoneId.systemDefault())
+    val today = rememberToday()
     val pager = rememberPeriodPagerState(today, key = packageName)
     var selectedHour by remember(packageName, pager.periodDate) {
         mutableIntStateOf(if (pager.periodDate == today) LocalTime.now().hour else -1)
@@ -223,7 +232,7 @@ fun AppDetailsContent(
     Scaffold(
         topBar = {
             BackTopBar(
-                title = "${app?.name} details",
+                title = app?.name?.let { "$it details" } ?: "App details",
                 onBack = onBack,
                 useDefaultColors = true,
             )
@@ -352,6 +361,8 @@ fun AppDetailsContent(
                     imageVector = Icons.Outlined.Settings,
                     contentDescription = null,
                 )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("App info")
             }
         }
     }
@@ -480,6 +491,9 @@ private fun AppHistoryChart(
                             value = day.millis.toFloat(),
                             showBar = day.recorded,
                             clickable = !day.date.isAfter(today),
+                            contentDescription = "${day.date.formatWeekdayDate(locale)}, ${
+                                if (day.recorded) formatDuration(day.millis) else "No usage data"
+                            }",
                         )
                     },
                     selectedId = selectedDay?.date?.toString(),

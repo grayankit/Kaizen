@@ -20,6 +20,7 @@ fun HourlyUsageChart(
     selectedHour: Int,
     today: LocalDate,
     onHourSelected: (Int) -> Unit,
+    valueDescription: (Long) -> String = { formatDuration(it) },
 ) {
     val locale = LocalLocale.current.platformLocale
     SelectableBarChart(
@@ -36,6 +37,11 @@ fun HourlyUsageChart(
                 value = usage.toFloat(),
                 showBar = !future,
                 clickable = !future,
+                contentDescription = buildString {
+                    append(formatHourRange(hour, locale))
+                    append(", ")
+                    append(if (future) "No usage yet" else valueDescription(usage))
+                },
             )
         },
         selectedId = selectedHour.toString(),

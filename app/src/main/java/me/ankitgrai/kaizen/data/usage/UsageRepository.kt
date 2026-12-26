@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,11 +26,14 @@ class UsageRepository internal constructor(
     )
     private val historyDao = KaizenDatabase.get(appContext).usageHistoryDao()
     private val refreshMutex = Mutex()
-    private val labelCache = mutableMapOf<String, String>()
+    private val installedMutex = Mutex()
+    private val labelCache = ConcurrentHashMap<String, String>()
+    @Volatile
     private var installedCache: List<InstalledAppInfo>? = null
     private var cachedToday: List<AppUsageInfo> = emptyList()
     private var snapshotAt = 0L
     private var snapshotReady = false
+    @Volatile
     private var homePackage: String? = null
 
     fun hasUsageAccess(): Boolean{
@@ -39,35 +43,37 @@ class UsageRepository internal constructor(
     fun openUsageAccessSettings(){
         dataSource.openUsageAccessSettings()
     }
-    suspend fun getTodayUsage(): List<AppUsageInfo> = refreshUsage()
 
     suspend fun getInstalledApps(force: Boolean = false): List<InstalledAppInfo> {
+        if (!force) installedCache?.let { return it }
         return withContext(Dispatchers.IO) {
-            if (!force) installedCache?.let { return@withContext it }
-            val packageManager = appContext.packageManager
-            val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
-            }
-            packageManager
-                .queryIntentActivities(
-                    launcherIntent,
-                    PackageManager.MATCH_ALL
-                )
-                .mapNotNull { resolveInfo ->
-                    val activityInfo = resolveInfo.activityInfo
-                        ?: return@mapNotNull null
-                    val packageName = activityInfo.packageName
-                    val appName = resolveInfo.loadLabel(packageManager).toString()
-                    labelCache.putIfAbsent(packageName, appName)
-                    InstalledAppInfo(
-                        packageName = packageName,
-                        appName = appName
-                    )
+            installedMutex.withLock {
+                if (!force) installedCache?.let { return@withLock it }
+                val packageManager = appContext.packageManager
+                val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_LAUNCHER)
                 }
-                .distinctBy { it.packageName }
-                .filterNot { isHiddenLauncher(it.packageName) }
-                .sortedBy { it.appName.lowercase() }
-                .also { installedCache = it }
+                packageManager
+                    .queryIntentActivities(
+                        launcherIntent,
+                        PackageManager.MATCH_ALL
+                    )
+                    .mapNotNull { resolveInfo ->
+                        val activityInfo = resolveInfo.activityInfo
+                            ?: return@mapNotNull null
+                        val packageName = activityInfo.packageName
+                        val appName = resolveInfo.loadLabel(packageManager).toString()
+                        labelCache[packageName] = appName
+                        InstalledAppInfo(
+                            packageName = packageName,
+                            appName = appName
+                        )
+                    }
+                    .distinctBy { it.packageName }
+                    .filterNot { isHiddenLauncher(it.packageName) }
+                    .sortedBy { it.appName.lowercase() }
+                    .also { installedCache = it }
+            }
         }
     }
     /**
@@ -131,10 +137,6 @@ class UsageRepository internal constructor(
             ?: 0L
     }
 
-    suspend fun getTopAppsForDate(date: LocalDate): List<AppUsageInfo> {
-        return getTopAppsBetween(date, date)
-    }
-
     suspend fun getTopAppsBetween(
         start: LocalDate,
         end: LocalDate
@@ -186,8 +188,7 @@ class UsageRepository internal constructor(
         } catch (_: Exception) {
             packageName
         }
-        labelCache[packageName] = label
-        return label
+        return labelCache.putIfAbsent(packageName, label) ?: label
     }
 
     /**

@@ -42,102 +42,6 @@ class UsageStateDataSource (
 
         context.startActivity(intent)
     }
-    fun getTodayUsage(): List<AppUsageInfo> {
-        val zone = ZoneId.systemDefault()
-
-        val startOfDay = LocalDate.now()
-            .atStartOfDay(zone)
-            .toInstant()
-            .toEpochMilli()
-
-        val now = System.currentTimeMillis()
-
-        val events = usageStatsManager.queryEvents(
-            startOfDay - 24 * 60 * 60 * 1000L,
-            now
-        ) ?: return emptyList()
-
-        val event = UsageEvents.Event()
-        val totals = mutableMapOf<String, Long>()
-
-        var screenOn = false
-        var resumedPackage: String? = null
-        var countingSince: Long? = null
-
-        fun addElapsed(until: Long) {
-            val since = countingSince ?: return
-            val pkg = resumedPackage ?: return
-            val from = maxOf(since, startOfDay)
-            val to = minOf(until, now)
-            if (to > from) {
-                totals[pkg] = (totals[pkg] ?: 0L) + (to - from)
-            }
-            countingSince = null
-        }
-
-        fun maybeStart(at: Long) {
-            if (screenOn && resumedPackage != null && countingSince == null) {
-                countingSince = at
-            }
-        }
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            val time = event.timeStamp
-
-            when (event.eventType) {
-                UsageEvents.Event.SCREEN_INTERACTIVE -> {
-                    screenOn = true
-                    maybeStart(time)
-                }
-
-                UsageEvents.Event.SCREEN_NON_INTERACTIVE -> {
-                    addElapsed(time)
-                    screenOn = false
-                }
-
-                UsageEvents.Event.ACTIVITY_RESUMED -> {
-                    addElapsed(time)
-                    resumedPackage = event.packageName
-                    maybeStart(time)
-                }
-
-                UsageEvents.Event.ACTIVITY_PAUSED,
-                UsageEvents.Event.ACTIVITY_STOPPED -> {
-                    if (event.packageName == resumedPackage) {
-                        addElapsed(time)
-                        resumedPackage = null
-                    }
-                }
-            }
-        }
-        addElapsed(now)
-
-        return totals
-            .filterValues { it > 0L }
-            .map { (packageName, time) ->
-                AppUsageInfo(
-                    packageName = packageName,
-                    appName = getAppName(packageName),
-                    totalTimeInForeground = time
-                )
-            }
-            .sortedByDescending { it.totalTimeInForeground }
-    }
-    private fun getAppName(packageName: String): String {
-        return try {
-            val appInfo = context.packageManager.getApplicationInfo(
-                packageName,
-                0
-            )
-
-            context.packageManager
-                .getApplicationLabel(appInfo)
-                .toString()
-        } catch (_: Exception) {
-            packageName
-        }
-    }
-
     /**
      * Screen-on time for the days Android's event log still contains.
      * A quiet observed day is a real zero. A day with no events is omitted.
@@ -156,16 +60,37 @@ class UsageStateDataSource (
         ) ?: return emptyObservedUsage()
 
         val slices = UsageSliceAccumulator(zone, windowStart, today, windowStartMillis, now)
-        slices.consume(events)
+        val event = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            val type = when (event.eventType) {
+                UsageEvents.Event.SCREEN_INTERACTIVE -> UsageEventType.SCREEN_INTERACTIVE
+                UsageEvents.Event.SCREEN_NON_INTERACTIVE -> UsageEventType.SCREEN_NON_INTERACTIVE
+                UsageEvents.Event.ACTIVITY_RESUMED -> UsageEventType.ACTIVITY_RESUMED
+                UsageEvents.Event.ACTIVITY_PAUSED -> UsageEventType.ACTIVITY_PAUSED
+                UsageEvents.Event.ACTIVITY_STOPPED -> UsageEventType.ACTIVITY_STOPPED
+                else -> null
+            }
+            slices.onEvent(event.timeStamp, type, event.packageName ?: "")
+        }
+        slices.finish()
         return slices.toObservedUsage()
     }
+}
+
+internal enum class UsageEventType {
+    SCREEN_INTERACTIVE,
+    SCREEN_NON_INTERACTIVE,
+    ACTIVITY_RESUMED,
+    ACTIVITY_PAUSED,
+    ACTIVITY_STOPPED,
 }
 
 private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
 
 private fun emptyObservedUsage() = ObservedUsage(null, emptyMap(), emptyList())
 
-private class UsageSliceAccumulator(
+internal class UsageSliceAccumulator(
     private val zone: ZoneId,
     private val windowStart: LocalDate,
     private val today: LocalDate,
@@ -181,12 +106,19 @@ private class UsageSliceAccumulator(
     private val appSlices = mutableMapOf<Pair<LocalDate, String>, Long>()
     private val appHourSlices = mutableMapOf<Triple<LocalDate, Int, String>, Long>()
 
-    fun consume(events: UsageEvents) {
-        val event = UsageEvents.Event()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            onEvent(event)
+    fun onEvent(time: Long, type: UsageEventType?, packageName: String) {
+        rememberOldest(time)
+        when (type) {
+            UsageEventType.SCREEN_INTERACTIVE -> startScreen(time)
+            UsageEventType.SCREEN_NON_INTERACTIVE -> stopScreen(time)
+            UsageEventType.ACTIVITY_RESUMED -> resume(packageName, time)
+            UsageEventType.ACTIVITY_PAUSED,
+            UsageEventType.ACTIVITY_STOPPED -> pause(packageName, time)
+            null -> Unit
         }
+    }
+
+    fun finish() {
         addElapsed(now)
     }
 
@@ -204,18 +136,6 @@ private class UsageSliceAccumulator(
             hourTotals = hourTotals(earliest),
             appHourTotals = appHourTotals(earliest),
         )
-    }
-
-    private fun onEvent(event: UsageEvents.Event) {
-        val time = event.timeStamp
-        rememberOldest(time)
-        when (event.eventType) {
-            UsageEvents.Event.SCREEN_INTERACTIVE -> startScreen(time)
-            UsageEvents.Event.SCREEN_NON_INTERACTIVE -> stopScreen(time)
-            UsageEvents.Event.ACTIVITY_RESUMED -> resume(event.packageName, time)
-            UsageEvents.Event.ACTIVITY_PAUSED,
-            UsageEvents.Event.ACTIVITY_STOPPED -> pause(event.packageName, time)
-        }
     }
 
     private fun rememberOldest(time: Long) {
