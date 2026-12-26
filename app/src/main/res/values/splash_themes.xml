@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Kaizen.Splash.Oled" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF000000</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.MaterialLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFFFFBFE</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.MaterialDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF1C1B1F</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.OriaxLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFFFF8F3</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.OriaxDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF2B2524</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.SaikouLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFFFF7FA</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.SaikouDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF272629</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.RosePineLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFFAF4ED</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.RosePineDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF24222F</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.CatppuccinLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFEFF1F5</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.CatppuccinDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF292939</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.OneDarkLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFFAFAFA</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.OneDarkDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF33373E</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.GruvboxLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFFBF1C7</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.GruvboxDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF333333</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.NordLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFECEFF4</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.NordDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF393E4A</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.DraculaLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFF7F7FB</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.DraculaDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF333540</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.TokyoNightLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFE4E5EA</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.TokyoNightDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF252631</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.GithubLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFFFFFFF</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.GithubDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF181C22</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.EverforestLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFFDF6E3</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.EverforestDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF383F45</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.KanagawaLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFF2ECBC</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.KanagawaDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF2A2A33</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.MonokaiLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFFAFAF8</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.MonokaiDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF32332D</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.SolarizedLight" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FFFDF6E3</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.SolarizedDark" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">#FF103641</item>
+    </style>
+    <!-- Day/night splash backgrounds for app-controlled System mode -->
+    <style name="Theme.Kaizen.Splash.OriaxSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_oriax</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.SaikouSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_saikou</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.RosePineSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_rosepine</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.CatppuccinSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_catppuccin</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.OneDarkSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_onedark</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.GruvboxSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_gruvbox</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.NordSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_nord</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.DraculaSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_dracula</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.TokyoNightSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_tokyonight</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.GithubSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_github</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.EverforestSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_everforest</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.KanagawaSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_kanagawa</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.MonokaiSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_monokai</item>
+    </style>
+    <style name="Theme.Kaizen.Splash.SolarizedSystem" parent="Theme.Kaizen.Splash">
+        <item name="windowSplashScreenBackground">@color/splash_solarized</item>
+    </style>
+</resources>

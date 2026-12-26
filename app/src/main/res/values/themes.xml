@@ -5,10 +5,10 @@
 
     <!-- Native splash screen theme (Android 12+ SplashScreen API) -->
     <style name="Theme.Kaizen.Splash" parent="Theme.SplashScreen">
-        <!-- Dark background that matches the app -->
-        <item name="windowSplashScreenBackground">#FF1A1A2E</item>
-        <!-- The centered icon shown on the splash -->
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <!-- Let the system provide the light/dark launch background -->
+        <item name="windowSplashScreenBackground">?android:colorBackground</item>
+        <!-- Use the full adaptive icon so it stays visible on light backgrounds -->
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <!-- After the splash, transition into the main app theme -->
         <item name="postSplashScreenTheme">@style/Theme.Kaizen</item>
     </style>

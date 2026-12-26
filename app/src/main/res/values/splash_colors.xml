@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_oriax">#FFFFF8F3</color>
+    <color name="splash_saikou">#FFFFF7FA</color>
+    <color name="splash_rosepine">#FFFAF4ED</color>
+    <color name="splash_catppuccin">#FFEFF1F5</color>
+    <color name="splash_onedark">#FFFAFAFA</color>
+    <color name="splash_gruvbox">#FFFBF1C7</color>
+    <color name="splash_nord">#FFECEFF4</color>
+    <color name="splash_dracula">#FFF7F7FB</color>
+    <color name="splash_tokyonight">#FFE4E5EA</color>
+    <color name="splash_github">#FFFFFFFF</color>
+    <color name="splash_everforest">#FFFDF6E3</color>
+    <color name="splash_kanagawa">#FFF2ECBC</color>
+    <color name="splash_monokai">#FFFAFAF8</color>
+    <color name="splash_solarized">#FFFDF6E3</color>
+</resources>
