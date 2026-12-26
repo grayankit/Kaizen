@@ -5,33 +5,47 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,16 +58,19 @@ import me.ankitgrai.kaizen.ui.components.CategoryFilter
 import me.ankitgrai.kaizen.ui.components.CreateCategoryDialog
 import me.ankitgrai.kaizen.ui.components.KaizenPullToRefresh
 import me.ankitgrai.kaizen.ui.components.KaizenScrollItem
+import me.ankitgrai.kaizen.ui.components.roundedClickable
 import me.ankitgrai.kaizen.ui.design.CenteredProgress
 import me.ankitgrai.kaizen.ui.design.PromptMessage
 import me.ankitgrai.kaizen.ui.design.ScreenHeader
-import me.ankitgrai.kaizen.ui.design.TabScreenPadding
+import me.ankitgrai.kaizen.ui.design.SelectableChip
+import me.ankitgrai.kaizen.ui.design.UsageAccessPrompt
+import me.ankitgrai.kaizen.ui.design.tabScreenPadding
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
 import me.ankitgrai.kaizen.viewmodel.UsageViewModel
 
 private val SORT_OPTIONS = listOf(
-    "Most Used",
-    "Least Used",
+    "Most used",
+    "Least used",
     "Alphabetical"
 )
 
@@ -62,15 +79,15 @@ fun AppsScreen(
     usageViewModel: UsageViewModel = viewModel(),
     onAppClick: (String) -> Unit = {}
 ) {
-    var searchQuery by remember {
+    var searchQuery by rememberSaveable {
         mutableStateOf("")
     }
 
-    var selectedCategory by remember {
+    var selectedCategory by rememberSaveable {
         mutableStateOf("All")
     }
 
-    var selectedSort by remember { mutableStateOf(SORT_OPTIONS[0]) }
+    var selectedSort by rememberSaveable { mutableStateOf(SORT_OPTIONS[0]) }
 
     var sortMenuExpanded by remember {
         mutableStateOf(false)
@@ -78,6 +95,7 @@ fun AppsScreen(
 
     var showCreateCategoryDialog by remember { mutableStateOf(false) }
     var createCategoryError by remember { mutableStateOf<String?>(null) }
+    var showUnusedApps by rememberSaveable { mutableStateOf(false) }
 
     val categories by usageViewModel.categories.collectAsStateWithLifecycle()
     val uiState by usageViewModel.uiState.collectAsStateWithLifecycle()
@@ -87,6 +105,7 @@ fun AppsScreen(
     if (showCreateCategoryDialog) {
         CreateCategoryDialog(
             errorMessage = createCategoryError,
+            onInputChange = { createCategoryError = null },
             onDismiss = {
                 showCreateCategoryDialog = false
                 createCategoryError = null
@@ -112,11 +131,16 @@ fun AppsScreen(
         usageViewModel.refresh()
     }
 
+    val unusedAppsCount = remember(uiState.installedApps) {
+        uiState.installedApps.count { it.totalUsageMillis <= 0L }
+    }
+
     val filteredApps = remember(
         uiState.installedApps,
         searchQuery,
         selectedCategory,
-        selectedSort
+        selectedSort,
+        showUnusedApps
     ) {
         val matchingApps = uiState.installedApps.filter { app ->
             val matchesSearch = app.name.contains(
@@ -130,7 +154,8 @@ fun AppsScreen(
                 "All" -> true
                 else -> app.category == selectedCategory
             }
-            matchesSearch && matchesCategory
+            val matchesUsage = showUnusedApps || app.totalUsageMillis > 0L
+            matchesSearch && matchesCategory && matchesUsage
         }
         when (selectedSort) {
             SORT_OPTIONS[1] -> matchingApps.sortedBy { it.totalUsageMillis }
@@ -173,24 +198,27 @@ fun AppsScreen(
     ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = TabScreenPadding,
+        contentPadding = tabScreenPadding(),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
             ScreenHeader(
-                title = "Applications",
-                subtitle = "Understand where your time goes.",
+                title = "Apps",
+                subtitle = "See where your day went, app by app.",
             )
         }
 
         item {
-            UsageSummaryCard(
-                totalUsageMillis = uiState.totalUsageMillis,
-                yesterdayUsageMillis = uiState.yesterdayUsageMillis,
-                appsUsed = uiState.installedApps.count { it.totalUsageMillis > 0L },
-            )
+            if (searchQuery.isBlank() && uiState.hasUsageAccess) {
+                UsageSummaryCard(
+                    totalUsageMillis = uiState.totalUsageMillis,
+                    yesterdayUsageMillis = uiState.yesterdayUsageMillis,
+                    appsUsed = uiState.installedApps.count { it.totalUsageMillis > 0L },
+                )
+            }
         }
 
+        if (uiState.hasUsageAccess) {
         item {
             AppSearchBar(
                 query = searchQuery,
@@ -200,35 +228,67 @@ fun AppsScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "YOUR APPS",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = selectedSort,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 10.sp,
-                        modifier = Modifier.clickable { sortMenuExpanded = true }
+                        text = "Your apps",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
                     )
-                    DropdownMenu(
-                        expanded = sortMenuExpanded,
-                        onDismissRequest = { sortMenuExpanded = false }
-                    ) {
-                        SORT_OPTIONS.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option) },
-                                onClick = {
-                                    selectedSort = option
-                                    sortMenuExpanded = false
+                    Box {
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .roundedClickable(RoundedCornerShape(50)) { sortMenuExpanded = true }
+                                .semantics {
+                                    role = Role.Button
+                                    contentDescription = "Sort apps, currently $selectedSort"
                                 }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "Sort: $selectedSort",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
                             )
+                            Icon(
+                                imageVector = Icons.Outlined.ArrowDropDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = sortMenuExpanded,
+                            onDismissRequest = { sortMenuExpanded = false }
+                        ) {
+                            SORT_OPTIONS.forEach { option ->
+                                val isSelected = option == selectedSort
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    trailingIcon = if (isSelected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Check,
+                                                contentDescription = "Selected",
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        selectedSort = option
+                                        sortMenuExpanded = false
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -241,6 +301,24 @@ fun AppsScreen(
                         showCreateCategoryDialog = true
                     }
                 )
+                if (unusedAppsCount > 0) {
+                    SelectableChip(
+                        label = if (showUnusedApps) {
+                            "Hide unused apps ($unusedAppsCount)"
+                        } else {
+                            "Show unused apps ($unusedAppsCount)"
+                        },
+                        selected = showUnusedApps,
+                        onClick = { showUnusedApps = !showUnusedApps },
+                        selectedContainer = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedContainer = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContent = MaterialTheme.colorScheme.primary,
+                        unselectedContent = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                        selectedFontWeight = FontWeight.SemiBold,
+                        role = Role.Checkbox,
+                    )
+                }
                 AnimatedVisibility(
                     visible = selectedCategory != "All",
                     enter = fadeIn() + expandVertically(),
@@ -255,14 +333,11 @@ fun AppsScreen(
                 }
             }
         }
+        }
 
         when {
             !uiState.hasUsageAccess && !uiState.isLoading -> item {
-                PromptMessage(
-                    message = "Usage access is required to display app screen time.",
-                    actionLabel = "Grant usage access",
-                    onAction = { usageViewModel.openUsageAccessSettings() },
-                )
+                UsageAccessPrompt(onGrantAccess = { usageViewModel.openUsageAccessSettings() })
             }
 
             uiState.isLoading && uiState.installedApps.isEmpty() -> item {
@@ -279,11 +354,42 @@ fun AppsScreen(
             }
 
             filteredApps.isEmpty() -> item {
-                Text(
-                    text = "No applications found.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 24.dp)
-                )
+                val hasFilters = searchQuery.isNotBlank() || selectedCategory != "All"
+                val hiddenUnused = !showUnusedApps && unusedAppsCount > 0
+                Column(
+                    modifier = Modifier.padding(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = when {
+                            hiddenUnused && !hasFilters -> "No app usage yet today."
+                            searchQuery.isNotBlank() && selectedCategory != "All" ->
+                                "No apps match \"$searchQuery\" in $selectedCategory."
+                            searchQuery.isNotBlank() ->
+                                "No apps match \"$searchQuery\"."
+                            selectedCategory != "All" ->
+                                "No apps in $selectedCategory yet."
+                            else -> "No apps found on this device."
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (hasFilters) {
+                        TextButton(
+                            onClick = {
+                                searchQuery = ""
+                                selectedCategory = "All"
+                            },
+                        ) {
+                            Text("Clear search and filters")
+                        }
+                    }
+                    if (hiddenUnused) {
+                        TextButton(onClick = { showUnusedApps = true }) {
+                            Text("Show unused apps ($unusedAppsCount)")
+                        }
+                    }
+                }
             }
 
             else -> itemsIndexed(
@@ -323,7 +429,7 @@ private fun UsageSummaryCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(100.dp),
+            .heightIn(min = 100.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -333,21 +439,21 @@ private fun UsageSummaryCard(
             Text(
                 text = "TOTAL USAGE TODAY",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
 
             Text(
                 text = formattedUsage,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 27.sp,
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
-                text = "$appsUsed apps used",
+                text = if (appsUsed == 1) "1 app used" else "$appsUsed apps used",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp
+                style = MaterialTheme.typography.bodySmall
             )
         }
 
@@ -358,18 +464,17 @@ private fun UsageSummaryCard(
             Text(
                 text = comparison.label,
                 color = when (comparison.direction) {
-                    UsageChangeDirection.Up -> MaterialTheme.colorScheme.error
-                    UsageChangeDirection.Down -> MaterialTheme.colorScheme.primary
                     UsageChangeDirection.None -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.primary
                 },
-                fontSize = 15.sp,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
 
             Text(
                 text = "vs yesterday",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 10.sp
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }
@@ -431,9 +536,8 @@ private fun CategoryUsageSummary(
         Text(
             text = "TOTAL FOR ${category.uppercase()}",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.5.sp
         )
         Row(
             verticalAlignment = Alignment.Bottom,
@@ -442,13 +546,13 @@ private fun CategoryUsageSummary(
             Text(
                 text = formattedDuration,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 20.sp,
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "• $appCountText • $percentageOfTotal% of today",
+                text = "· $appCountText · $percentageOfTotal% of today",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(bottom = 2.dp)
             )
         }

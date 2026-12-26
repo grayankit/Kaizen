@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import me.ankitgrai.kaizen.ui.components.AppUsage
 import me.ankitgrai.kaizen.ui.components.AppUsageRow
@@ -30,7 +29,6 @@ fun MostUsedApps(
     animate: Boolean = false,
     compactLoading: Boolean = false,
     itemSpacing: Dp = 10.dp,
-    emptyFontSize: TextUnit = TextUnit.Unspecified,
 ) {
     when {
         blockedText != null -> Text(
@@ -51,7 +49,7 @@ fun MostUsedApps(
         apps.isEmpty() -> Text(
             text = emptyText,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = emptyFontSize,
+            style = MaterialTheme.typography.bodyMedium,
         )
 
         animate -> AnimatedContent(

@@ -2,7 +2,6 @@ package me.ankitgrai.kaizen.ui.components
 
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -39,6 +39,7 @@ fun ReelCountCard(
     countingEnabled: Boolean,
     onSeeHistory: () -> Unit,
     modifier: Modifier = Modifier,
+    onSetupReels: () -> Unit = onSeeHistory,
 ) {
     val total = apps.sumOf { it.count }
     val animatedCount by animateIntAsState(
@@ -67,38 +68,46 @@ fun ReelCountCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = "$animatedCount",
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary,
-                letterSpacing = (-1).sp,
-            )
-
-            if (apps.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(16.dp))
-                ReelAppCountList(apps = apps)
-            }
-
             if (!countingEnabled) {
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Counting is off until the service is enabled.",
+                    text = "Counting is off",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Enable the accessibility service to count reel swipes on this device.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(onClick = onSetupReels) {
+                    Text("Set up reel counting")
+                }
+            } else {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "$animatedCount",
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    letterSpacing = (-1).sp,
+                )
 
-            Spacer(modifier = Modifier.height(8.dp))
+                if (apps.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    ReelAppCountList(apps = apps)
+                }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onSeeHistory) {
-                    Text("See history")
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+                ) {
+                    TextButton(onClick = onSeeHistory) {
+                        Text("See history")
+                    }
                 }
             }
         }
@@ -115,7 +124,7 @@ internal fun ReelAppCountList(
     }
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
     ) {
         apps.forEach { app ->
             key(app.packageName) {

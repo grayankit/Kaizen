@@ -20,11 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
+import me.ankitgrai.kaizen.ui.theme.chartUsageTrackColor
 
 data class AppUsage(
     val name: String,
@@ -67,16 +69,17 @@ fun AppUsageRow(
                 Text(
                     text = app.name,
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = app.category,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
-                    maxLines = 1
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Column(
@@ -85,34 +88,36 @@ fun AppUsageRow(
                 Text(
                     text = app.duration,
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "${(app.usageProgress.coerceIn(0f, 1f) * 100).toInt()}%",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 10.sp
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        if (app.totalUsageMillis > 0L || app.usageProgress > 0f) {
+            Spacer(modifier = Modifier.height(12.dp))
 
-        Box(
-            modifier = Modifier
-            .fillMaxWidth()
-            .height(4.dp)
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceVariant))
-        {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(
-                        app.usageProgress.coerceIn(0f,1f)
-                    )
-                    .fillMaxHeight()
+                    .fillMaxWidth()
+                    .height(4.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(app.color)
-            )
+                    .background(chartUsageTrackColor(MaterialTheme.colorScheme)))
+            {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(
+                            app.usageProgress.coerceIn(0f,1f)
+                        )
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(app.color)
+                )
+            }
         }
     }
 }

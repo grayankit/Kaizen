@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,11 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,22 +36,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
+import me.ankitgrai.kaizen.data.category.MAX_CATEGORY_NAME_LENGTH
 
 @Composable
 fun CreateCategoryDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
     errorMessage: String? = null,
+    onInputChange: () -> Unit = {},
 ) {
     var categoryName by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New Category") },
+        title = { Text("New category") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -57,6 +64,7 @@ fun CreateCategoryDialog(
                     onValueChange = {
                         categoryName = it
                         localError = null
+                        onInputChange()
                     },
                     label = { Text("Category name") },
                     singleLine = true,
@@ -79,6 +87,8 @@ fun CreateCategoryDialog(
                     val trimmed = categoryName.trim()
                     if (trimmed.isEmpty()) {
                         localError = "Category name cannot be empty"
+                    } else if (trimmed.length > MAX_CATEGORY_NAME_LENGTH) {
+                        localError = "Use $MAX_CATEGORY_NAME_LENGTH characters or fewer"
                     } else if (trimmed.equals("All", ignoreCase = true)) {
                         localError = "'All' is a reserved category name"
                     } else {
@@ -103,21 +113,33 @@ fun SelectCategoryDialog(
     currentCategory: String,
     availableCategories: List<String>,
     hasCustomOverride: Boolean,
+    defaultCategory: String = "Other",
     onCategorySelected: (String) -> Unit,
     onResetToDefault: () -> Unit,
     onCreateCategoryClick: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val selectedIndex = availableCategories.indexOfFirst {
+        it.equals(currentCategory, ignoreCase = true)
+    }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = (selectedIndex - 2).coerceAtLeast(0),
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Assign Category")
+                Text("Assign category")
                 Text(
                     text = appName,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Current: $currentCategory",
+                    style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                 )
             }
@@ -125,9 +147,10 @@ fun SelectCategoryDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 280.dp),
+                        .heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     items(availableCategories) { category ->
@@ -135,9 +158,14 @@ fun SelectCategoryDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (isSelected) scheme.primaryContainer else scheme.surfaceVariant)
-                                .roundedClickable(RoundedCornerShape(12.dp)) {
+                                .roundedSelectable(
+                                    shape = RoundedCornerShape(12.dp),
+                                    selected = isSelected,
+                                    role = Role.RadioButton,
+                                ) {
                                     onCategorySelected(category)
                                 }
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -146,14 +174,17 @@ fun SelectCategoryDialog(
                         ) {
                             Text(
                                 text = category,
+                                modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             if (isSelected) {
                                 Icon(
                                     imageVector = Icons.Outlined.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = null,
                                     tint = scheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -167,11 +198,13 @@ fun SelectCategoryDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(scheme.surfaceContainerHigh)
                         .roundedClickable(RoundedCornerShape(12.dp)) {
                             onCreateCategoryClick()
                         }
+                        .semantics { role = Role.Button }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -183,7 +216,7 @@ fun SelectCategoryDialog(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "New category...",
+                        text = "New category…",
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.primary,
                         fontWeight = FontWeight.Medium,
@@ -194,12 +227,22 @@ fun SelectCategoryDialog(
                     Spacer(modifier = Modifier.height(8.dp))
                     TextButton(
                         onClick = onResetToDefault,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = null,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Reset to auto-detected category",
-                            color = scheme.outline,
-                            style = MaterialTheme.typography.bodySmall
+                            text = "Reset to $defaultCategory",
+                            color = scheme.primary,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
@@ -208,154 +251,6 @@ fun SelectCategoryDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text("Close")
-            }
-        }
-    )
-}
-
-@Composable
-fun ManageCategoriesDialog(
-    customCategories: List<CustomCategoryEntity>,
-    categoryAppCounts: Map<String, Int>,
-    onDeleteCategory: (String) -> Unit,
-    onCreateCategoryClick: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    var categoryToDelete by remember { mutableStateOf<String?>(null) }
-
-    if (categoryToDelete != null) {
-        val targetName = categoryToDelete!!
-        val appCount = categoryAppCounts[targetName] ?: 0
-        AlertDialog(
-            onDismissRequest = { categoryToDelete = null },
-            title = { Text("Delete '$targetName'?") },
-            text = {
-                Text(
-                    if (appCount > 0) {
-                        "This will remove the category. $appCount apps assigned to it will revert to their default category."
-                    } else {
-                        "Are you sure you want to delete this category?"
-                    }
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteCategory(targetName)
-                        categoryToDelete = null
-                    }
-                ) {
-                    Text("Delete", color = scheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { categoryToDelete = null }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Manage Categories") },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (customCategories.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No custom categories yet.\nCreate one to organize your apps.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 260.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(customCategories, key = { it.name }) { item ->
-                            val count = categoryAppCounts[item.name] ?: 0
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(scheme.surfaceVariant)
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column {
-                                    Text(
-                                        text = item.name,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium,
-                                        color = scheme.onSurface,
-                                    )
-                                    Text(
-                                        text = if (count == 1) "1 app" else "$count apps",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = scheme.onSurfaceVariant,
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { categoryToDelete = item.name }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Delete,
-                                        contentDescription = "Delete ${item.name}",
-                                        tint = scheme.error,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(scheme.primaryContainer)
-                        .roundedClickable(RoundedCornerShape(12.dp)) {
-                            onCreateCategoryClick()
-                        }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = null,
-                        tint = scheme.onPrimaryContainer,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Add Category",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onPrimaryContainer,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done")
             }
         }
     )

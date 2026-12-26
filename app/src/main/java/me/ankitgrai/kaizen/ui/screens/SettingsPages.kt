@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.ImportExport
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.MaterialTheme
@@ -131,6 +132,8 @@ internal fun ScreenTimePage(
     totalCount: Int,
     onTarget: () -> Unit,
     onManageCategories: () -> Unit,
+    hasUsageAccess: Boolean = true,
+    onOpenUsageAccess: () -> Unit = {},
 ) {
     val target = minutes?.let { formatScreenTimeTarget(it) } ?: "Unavailable"
     val categorySubtitle = if (customCount > 0) {
@@ -139,11 +142,11 @@ internal fun ScreenTimePage(
         "$totalCount default categories"
     }
     val rows = listOf(
-        MenuItem("Maximum screen time", "Daily target for the overview ring", "target") {
+        MenuItem("Daily target", "Your goal for today's screen time", "target") {
             SettingsMenuRow(
                 icon = Icons.Outlined.HourglassEmpty,
-                title = "Maximum screen time",
-                description = "Daily target for the overview ring",
+                title = "Daily target",
+                description = "Your goal for today's screen time",
                 onClick = onTarget,
                 trailing = {
                     Text(
@@ -160,6 +163,22 @@ internal fun ScreenTimePage(
                 title = "Manage categories",
                 description = categorySubtitle,
                 onClick = onManageCategories,
+            )
+        },
+        MenuItem(
+            "Usage access",
+            if (hasUsageAccess) "On" else "Off. Required to read screen time",
+            "permission usage access screen time",
+        ) {
+            SettingsCategoryRow(
+                icon = Icons.Outlined.Timer,
+                title = "Usage access",
+                description = if (hasUsageAccess) {
+                    "On"
+                } else {
+                    "Off. Required to read screen time"
+                },
+                onClick = onOpenUsageAccess,
             )
         },
     ).matching(query)
@@ -183,49 +202,81 @@ internal fun ReelPage(
     choices: List<ReelAppChoice>,
     enabled: Set<String>,
     onOpenAccessibility: () -> Unit,
+    onOpenAppInfo: () -> Unit,
     onOpenBattery: () -> Unit,
     onCheckedChange: (String, Boolean) -> Unit,
 ) {
-    val setup = listOf(
-        MenuItem(
-            "Accessibility service",
-            if (serviceOn) "On" else "Off. Allow restricted settings, then enable the service.",
-            "accessibility",
-        ) {
-            SettingsMenuRow(
-                icon = Icons.Outlined.PlayCircle,
-                title = "Accessibility service",
-                description = if (serviceOn) {
+    val setup = buildList {
+        add(
+            MenuItem(
+                "Accessibility service",
+                if (serviceOn) {
                     "On"
                 } else {
-                    "Off. Allow restricted settings, then enable the service."
+                    "Off. Enable it in Accessibility settings."
                 },
-                onClick = onOpenAccessibility,
-                trailing = {
-                    Text(
-                        text = "Open",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                "accessibility",
+            ) {
+                SettingsMenuRow(
+                    icon = Icons.Outlined.PlayCircle,
+                    title = "Accessibility service",
+                    description = if (serviceOn) {
+                        "On"
+                    } else {
+                        "Off. Enable it in Accessibility settings."
+                    },
+                    onClick = onOpenAccessibility,
+                    trailing = {
+                        Text(
+                            text = "Open",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    },
+                )
+            },
+        )
+        if (!serviceOn) {
+            add(
+                MenuItem(
+                    "Kaizen App info",
+                    "If Android blocks the service, open the ⋮ menu to allow restricted settings.",
+                    "restricted app info menu",
+                ) {
+                    SettingsMenuRow(
+                        icon = Icons.Outlined.Settings,
+                        title = "Kaizen App info",
+                        description = "If Android blocks the service, open the ⋮ menu to allow restricted settings.",
+                        onClick = onOpenAppInfo,
+                        trailing = {
+                            Text(
+                                text = "Open",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
                     )
                 },
             )
-        },
-        MenuItem("Battery", "Set use to Unrestricted", "battery") {
-            SettingsMenuRow(
-                icon = Icons.Outlined.BatteryChargingFull,
-                title = "Battery",
-                description = "Set use to Unrestricted",
-                onClick = onOpenBattery,
-                trailing = {
-                    Text(
-                        text = "Open",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
-            )
-        },
-    ).matching(query)
+        }
+        add(
+            MenuItem("Battery", "Set battery use to Unrestricted", "battery") {
+                SettingsMenuRow(
+                    icon = Icons.Outlined.BatteryChargingFull,
+                    title = "Battery",
+                    description = "Set battery use to Unrestricted",
+                    onClick = onOpenBattery,
+                    trailing = {
+                        Text(
+                            text = "Open",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    },
+                )
+            },
+        )
+    }.matching(query)
     val apps = choices.filter { app ->
         query.isBlank() ||
             app.label.contains(query, ignoreCase = true) ||
@@ -238,6 +289,12 @@ internal fun ReelPage(
     }
     if (setup.isNotEmpty()) {
         SettingsMenuHeader("Service")
+        Text(
+            text = "Counts swipes while Kaizen is closed. It checks view IDs to tell the player from the home feed, and does not read captions, names, or messages.",
+            modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 10.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         SettingsMenuCard {
             setup.forEachIndexed { index, item ->
                 if (index > 0) SettingsMenuDivider()
@@ -303,7 +360,7 @@ internal fun AppearancePage(
         SettingsMenuCard {
             SettingsCategoryRow(
                 icon = Icons.Outlined.Palette,
-                title = "Appearance",
+                title = "Color theme",
                 description = themeId.label,
                 onClick = { showThemePicker = true },
             )
@@ -432,10 +489,21 @@ internal fun WidgetsPage(
     query: String,
     percent: Int,
     onPercentChange: (Int) -> Unit,
+    todayUsageMillis: Long,
+    targetMinutes: Int,
+    countingEnabled: Boolean,
+    reelsToday: Int,
 ) {
     val needle = query.trim()
     val matches = needle.isBlank() ||
-        listOf("opacity", "widget", "background", "wallpaper").any {
+        listOf(
+            "opacity",
+            "widget",
+            "background",
+            "wallpaper",
+            "home screen",
+            "add",
+        ).any {
             it.contains(needle, ignoreCase = true)
         }
     if (!matches) {
@@ -444,8 +512,21 @@ internal fun WidgetsPage(
     }
     SettingsMenuHeader("Home screen")
     SettingsMenuCard {
-        WidgetOpacityRow(percent = percent, onPercentChange = onPercentChange)
+        WidgetOpacityRow(
+            percent = percent,
+            onPercentChange = onPercentChange,
+            todayUsageMillis = todayUsageMillis,
+            targetMinutes = targetMinutes,
+            countingEnabled = countingEnabled,
+            reelsToday = reelsToday,
+        )
     }
+    Text(
+        text = "To add a widget, touch and hold an empty spot on your home screen, tap Widgets, then choose Kaizen. Both widgets use this background opacity.",
+        modifier = Modifier.padding(start = 8.dp, top = 14.dp, end = 8.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 private data class SettingsCategory(

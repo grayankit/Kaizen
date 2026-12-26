@@ -1,22 +1,25 @@
 package me.ankitgrai.kaizen.ui.components
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import me.ankitgrai.kaizen.domain.AppCategory
 import me.ankitgrai.kaizen.ui.design.SelectableChip
 
 val APP_CATEGORIES = AppCategory.labels
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CategoryFilter(
     selectedCategory: String,
@@ -25,10 +28,10 @@ fun CategoryFilter(
     categories: List<String> = APP_CATEGORIES,
     onAddCategoryClick: (() -> Unit)? = null,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    FlowRow(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         categories.forEach { category ->
             val selected = category == selectedCategory
@@ -40,7 +43,7 @@ fun CategoryFilter(
                 unselectedContainer = MaterialTheme.colorScheme.surfaceContainerHigh,
                 selectedContent = MaterialTheme.colorScheme.primary,
                 unselectedContent = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelLarge,
                 selectedFontWeight = FontWeight.SemiBold,
             )
         }
@@ -53,16 +56,22 @@ fun CategoryFilter(
                 unselectedContainer = MaterialTheme.colorScheme.surfaceContainerHigh,
                 selectedContent = MaterialTheme.colorScheme.primary,
                 unselectedContent = MaterialTheme.colorScheme.primary,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.titleMedium,
                 selectedFontWeight = FontWeight.Bold,
                 unselectedFontWeight = FontWeight.Bold,
+                role = null,
+                modifier = Modifier.semantics {
+                    contentDescription = "Add category"
+                    role = Role.Button
+                },
             )
         }
     }
 }
+
 @Preview
 @Composable
-private fun CategoryFilterPreview(){
+private fun CategoryFilterPreview() {
     CategoryFilter(
         selectedCategory = "All",
         onCategorySelected = {}

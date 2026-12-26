@@ -3,11 +3,14 @@ package me.ankitgrai.kaizen.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,9 +35,11 @@ internal fun HistoryMostUsedCard(
     periodEnd: LocalDate,
     locale: Locale,
     onAppClick: (String) -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     val ready = periodAppsState.startDate == periodStart &&
         periodAppsState.endDate == periodEnd
+    val error = periodAppsState.error?.takeIf { ready }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -46,24 +51,38 @@ internal fun HistoryMostUsedCard(
         Text(
             text = "Most used apps",
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
             text = mostUsedSubtitle(selectedPeriod, periodDate, periodLabel, locale),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
         )
-        MostUsedApps(
-            apps = periodAppsState.apps,
-            isLoading = !ready || periodAppsState.isLoading,
-            emptyText = "No app usage recorded for this period.",
-            onAppClick = { app ->
-                if (app.packageName.isNotBlank()) onAppClick(app.packageName)
-            },
-            itemSpacing = 12.dp,
-            emptyFontSize = 12.sp,
-        )
+        if (error != null) {
+            Text(
+                text = error,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(
+                onClick = onRetry,
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+            ) {
+                Text("Retry")
+            }
+        } else {
+            MostUsedApps(
+                apps = periodAppsState.apps,
+                isLoading = !ready || periodAppsState.isLoading,
+                emptyText = "No app usage recorded for this period.",
+                onAppClick = { app ->
+                    if (app.packageName.isNotBlank()) onAppClick(app.packageName)
+                },
+                itemSpacing = 12.dp,
+            )
+        }
     }
 }
 

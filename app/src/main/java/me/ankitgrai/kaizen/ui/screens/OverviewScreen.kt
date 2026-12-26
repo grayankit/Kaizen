@@ -28,9 +28,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import me.ankitgrai.kaizen.data.reel.AppReelCount
 import me.ankitgrai.kaizen.data.reel.ReelSetup
@@ -53,6 +56,7 @@ import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.domain.formatShortWeekdayDate
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.formatWeekdayNarrow
+import me.ankitgrai.kaizen.domain.greetingForHour
 import me.ankitgrai.kaizen.domain.weekDates
 import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
@@ -63,9 +67,11 @@ import me.ankitgrai.kaizen.ui.components.ReelCountCard
 import me.ankitgrai.kaizen.ui.components.rememberToday
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
 import me.ankitgrai.kaizen.ui.design.BarEntry
+import me.ankitgrai.kaizen.ui.design.CenteredProgress
 import me.ankitgrai.kaizen.ui.design.MostUsedApps
+import me.ankitgrai.kaizen.ui.design.PromptMessage
 import me.ankitgrai.kaizen.ui.design.SelectableBarChart
-import me.ankitgrai.kaizen.ui.design.TabScreenPadding
+import me.ankitgrai.kaizen.ui.design.tabScreenPadding
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 import me.ankitgrai.kaizen.viewmodel.DayAppsUiState
 import me.ankitgrai.kaizen.viewmodel.HistoryUiState
@@ -77,6 +83,7 @@ fun OverviewScreen(
     onAppClick: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onSeeReelHistory: () -> Unit = {},
+    onSetupReels: () -> Unit = {},
     usageViewModel: UsageViewModel = viewModel(),
 ) {
     val uiState by usageViewModel.uiState.collectAsStateWithLifecycle()
@@ -88,7 +95,8 @@ fun OverviewScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val today = rememberToday()
-    var selectedDate by remember(today) { mutableStateOf(today) }
+    var selectedDateEpochDay by rememberSaveable(today) { mutableLongStateOf(today.toEpochDay()) }
+    val selectedDate = LocalDate.ofEpochDay(selectedDateEpochDay)
     var countingEnabled by remember { mutableStateOf(ReelSetup.isEnabled(context)) }
     val targetUsageMillis = LocalScreenTimeSettings.current?.targetMillis
         ?: (ScreenTimeSettings.DEFAULT_TARGET_MINUTES * 60_000L)
@@ -117,13 +125,15 @@ fun OverviewScreen(
         selectedDate = selectedDate,
         reelCountsToday = reelCountsToday,
         countingEnabled = countingEnabled,
-        onDateSelected = { selectedDate = it },
+        onDateSelected = { selectedDateEpochDay = it.toEpochDay() },
         onRefreshAll = { scope.launch { usageViewModel.refreshAll() } },
         onGrantAccess = { usageViewModel.openUsageAccessSettings() },
         onRefreshUsage = { usageViewModel.refresh() },
         onAppClick = onAppClick,
         onOpenSettings = onOpenSettings,
         onSeeReelHistory = onSeeReelHistory,
+        onSetupReels = onSetupReels,
+        onRetryDayApps = { usageViewModel.loadMostUsed(selectedDate) },
         targetUsageMillis = targetUsageMillis,
     )
 }
@@ -145,6 +155,8 @@ fun OverviewContent(
     onAppClick: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onSeeReelHistory: () -> Unit = {},
+    onSetupReels: () -> Unit = {},
+    onRetryDayApps: () -> Unit = {},
     targetUsageMillis: Long = ScreenTimeSettings.DEFAULT_TARGET_MINUTES * 60_000L,
 ) {
     KaizenPullToRefresh(
@@ -156,7 +168,7 @@ fun OverviewContent(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(TabScreenPadding),
+                .padding(tabScreenPadding()),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             Row(
@@ -165,11 +177,10 @@ fun OverviewContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = getGreetingMessage(),
-                    style = MaterialTheme.typography.headlineLarge,
+                    text = greetingForHour(LocalTime.now().hour),
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 3.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 IconButton(onClick = onOpenSettings) {
                     Icon(
@@ -181,7 +192,7 @@ fun OverviewContent(
             }
 
             Text(
-                text = "Here's how you've spent your time today.",
+                text = "Today's usage at a glance, kept on this device.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -200,12 +211,16 @@ fun OverviewContent(
                 days = historyState.days,
                 selectedDate = selectedDate,
                 onDaySelected = onDateSelected,
+                isLoading = historyState.isLoading && historyState.days.isEmpty(),
+                error = historyState.error?.takeIf { historyState.days.isEmpty() },
+                onRetry = onRefreshAll,
             )
 
             ReelCountCard(
                 apps = reelCountsToday,
                 countingEnabled = countingEnabled,
                 onSeeHistory = onSeeReelHistory,
+                onSetupReels = onSetupReels,
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -230,21 +245,30 @@ fun OverviewContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                MostUsedApps(
-                    apps = dayAppsState.apps,
-                    isLoading = dayAppsState.isLoading && dayAppsState.apps.isEmpty(),
-                    emptyText = "No application usage recorded for this day.",
-                    blockedText = if (!uiState.hasUsageAccess) {
-                        "Grant usage access to see your applications."
-                    } else {
-                        null
-                    },
-                    onAppClick = { app ->
-                        if (app.packageName.isNotBlank()) onAppClick(app.packageName)
-                    },
-                    animate = true,
-                    compactLoading = true,
-                )
+                if (dayAppsState.error != null && dayAppsState.apps.isEmpty()) {
+                    PromptMessage(
+                        message = dayAppsState.error ?: "Couldn't load app usage.",
+                        actionLabel = "Retry",
+                        onAction = onRetryDayApps,
+                        isError = true,
+                    )
+                } else {
+                    MostUsedApps(
+                        apps = dayAppsState.apps,
+                        isLoading = dayAppsState.isLoading && dayAppsState.apps.isEmpty(),
+                        emptyText = "No application usage recorded for this day.",
+                        blockedText = if (!uiState.hasUsageAccess) {
+                            "Grant usage access to see your applications."
+                        } else {
+                            null
+                        },
+                        onAppClick = { app ->
+                            if (app.packageName.isNotBlank()) onAppClick(app.packageName)
+                        },
+                        animate = true,
+                        compactLoading = true,
+                    )
+                }
             }
         }
     }
@@ -261,18 +285,24 @@ fun UsageSummary(
     onRefresh: () -> Unit,
     targetUsageMillis: Long = ScreenTimeSettings.DEFAULT_TARGET_MINUTES * 60_000L,
 ) {
+    val targetText = formatScreenTimeTarget((targetUsageMillis / 60_000L).toInt())
+    val targetMillis = targetUsageMillis.coerceAtLeast(1L)
+    val ratio = totalUsageMillis.toFloat() / targetMillis
+    val percent = ((totalUsageMillis.toDouble() / targetMillis) * 100.0).roundToInt()
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(16.dp),
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = "TODAY'S USAGE",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
             )
             when {
                 !hasUsageAccess -> {
@@ -310,7 +340,7 @@ fun UsageSummary(
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        text = "of ${formatScreenTimeTarget((targetUsageMillis / 60_000L).toInt())}",
+                        text = "of $targetText target",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -320,10 +350,12 @@ fun UsageSummary(
 
         if (hasUsageAccess && !isLoading && error == null) {
             CircularUsageIndicator(
-                size = 90.dp,
-                strokeWidth = 12.dp,
-                color = MaterialTheme.colorScheme.primary,
-                progress = (totalUsageMillis.toFloat() / targetUsageMillis.coerceAtLeast(1L)).coerceIn(0f, 1f),
+                size = 96.dp,
+                strokeWidth = 10.dp,
+                progress = ratio,
+                label = "$percent%",
+                contentDescription = "Today's usage: ${formatDuration(totalUsageMillis)}, " +
+                    "$percent% of the $targetText daily target",
             )
         }
     }
@@ -335,6 +367,9 @@ fun WeeklyUsageCard(
     selectedDate: LocalDate,
     onDaySelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    error: String? = null,
+    onRetry: () -> Unit = {},
 ) {
     val today = rememberToday()
     val locale = LocalLocale.current.platformLocale
@@ -372,61 +407,64 @@ fun WeeklyUsageCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                Text(
-                    text = "7 DAYS",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    letterSpacing = 1.sp,
-                )
             }
 
-            SelectableBarChart(
-                entries = week.map { day ->
-                    BarEntry(
-                        id = day.date.toString(),
-                        label = day.date.formatWeekdayNarrow(locale),
-                        value = day.totalUsageMillis.toFloat(),
-                        showBar = day.recorded,
-                        clickable = !day.date.isAfter(today),
-                        contentDescription = "${day.date.dayOfWeek.name}, ${formatDuration(day.totalUsageMillis)}",
-                    )
-                },
-                selectedId = selectedDay.date.toString(),
-                onSelected = { onDaySelected(LocalDate.parse(it)) },
-                style = BarChartStyle.OverviewWeek,
-            )
-
-            Text(
-                text = selectedDay.date.formatWeekdayDate(locale),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-
-            AnimatedContent(
-                targetState = selectedDay.date to selectedDay.totalUsageMillis,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
-                label = "selectedDayUsage",
-            ) { (date, millis) ->
-                val recorded = week.firstOrNull { it.date == date }?.recorded == true
-                Text(
-                    text = when {
-                        date.isAfter(today) -> "No usage yet"
-                        !recorded -> "No usage data saved"
-                        else -> formatDuration(millis)
-                    },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+            when {
+                isLoading -> CenteredProgress(height = 120.dp)
+                error != null -> PromptMessage(
+                    message = error,
+                    actionLabel = "Retry",
+                    onAction = onRetry,
+                    isError = true,
                 )
+                else -> {
+                    SelectableBarChart(
+                        entries = week.map { day ->
+                            val future = day.date.isAfter(today)
+                            BarEntry(
+                                id = day.date.toString(),
+                                label = day.date.formatWeekdayNarrow(locale),
+                                value = day.totalUsageMillis.toFloat(),
+                                showBar = day.recorded && day.totalUsageMillis > 0L,
+                                clickable = !future,
+                                contentDescription = when {
+                                    future -> "${day.date.dayOfWeek.name}, No usage yet"
+                                    !day.recorded -> "${day.date.dayOfWeek.name}, No usage data"
+                                    else -> "${day.date.dayOfWeek.name}, ${formatDuration(day.totalUsageMillis)}"
+                                },
+                            )
+                        },
+                        selectedId = selectedDay.date.toString(),
+                        onSelected = { onDaySelected(LocalDate.parse(it)) },
+                        style = BarChartStyle.OverviewWeek,
+                    )
+
+                    Text(
+                        text = selectedDay.date.formatWeekdayDate(locale),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+
+                    AnimatedContent(
+                        targetState = selectedDay.date to selectedDay.totalUsageMillis,
+                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
+                        label = "selectedDayUsage",
+                    ) { (date, millis) ->
+                        val recorded = week.firstOrNull { it.date == date }?.recorded == true
+                        Text(
+                            text = when {
+                                date.isAfter(today) -> "No usage yet"
+                                !recorded -> "No usage data saved"
+                                else -> formatDuration(millis)
+                            },
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-private fun getGreetingMessage(): String {
-    return when (LocalTime.now().hour) {
-        in 5..11 -> "Good Morning"
-        in 12..16 -> "Good Afternoon"
-        else -> "Good Evening"
-    }
-}

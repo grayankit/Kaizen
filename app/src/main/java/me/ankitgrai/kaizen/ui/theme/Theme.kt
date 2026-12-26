@@ -35,21 +35,39 @@ internal fun resolveKaizenColorScheme(
         else -> themeId.colorScheme(dark)
     }
     return when {
-        dark && oled -> colorScheme.copy(
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceVariant = Color(0xFF1E1E1E),
-            surfaceContainer = Color(0xFF161616),
-            surfaceContainerHigh = Color(0xFF242424),
-            surfaceContainerHighest = Color(0xFF2C2C2C)
-        )
-        dark -> colorScheme.copy(
-            background = lerp(colorScheme.background, Color.White, 0.06f),
-            surface = lerp(colorScheme.surface, Color.White, 0.06f)
-        )
-        else -> colorScheme
+        dark && oled -> applyKaizenOledScheme(colorScheme)
+        dark -> applyKaizenDarkSurfaceLift(colorScheme)
+        else -> applyKaizenLightSurfaceLift(colorScheme)
     }
 }
+
+internal fun applyKaizenLightSurfaceLift(scheme: ColorScheme): ColorScheme = scheme.copy(
+    surfaceContainerLow = lerp(scheme.background, scheme.onSurfaceVariant, 0.08f),
+)
+
+internal fun applyKaizenDarkSurfaceLift(scheme: ColorScheme): ColorScheme {
+    val liftedBackground = lerp(scheme.background, Color.White, 0.06f)
+    return scheme.copy(
+        background = liftedBackground,
+        surface = lerp(scheme.surface, Color.White, 0.06f),
+        surfaceContainerLowest = lerp(liftedBackground, Color.Black, 0.02f),
+        surfaceContainerLow = lerp(liftedBackground, Color.White, 0.06f),
+        surfaceContainer = lerp(liftedBackground, Color.White, 0.10f),
+        surfaceContainerHigh = lerp(liftedBackground, Color.White, 0.14f),
+        surfaceContainerHighest = lerp(liftedBackground, Color.White, 0.18f),
+    )
+}
+
+internal fun applyKaizenOledScheme(scheme: ColorScheme): ColorScheme = scheme.copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceVariant = Color(0xFF1E1E1E),
+    surfaceContainerLowest = Color(0xFF080808),
+    surfaceContainerLow = Color(0xFF111111),
+    surfaceContainer = Color(0xFF161616),
+    surfaceContainerHigh = Color(0xFF242424),
+    surfaceContainerHighest = Color(0xFF2C2C2C),
+)
 
 @RequiresApi(Build.VERSION_CODES.S)
 @Composable

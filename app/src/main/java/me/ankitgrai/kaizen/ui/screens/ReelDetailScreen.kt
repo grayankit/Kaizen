@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -20,25 +21,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import java.time.LocalTime
 import me.ankitgrai.kaizen.data.reel.AppReelCount
 import me.ankitgrai.kaizen.data.reel.DailyReelCount
+import me.ankitgrai.kaizen.data.reel.ReelSetup
 import me.ankitgrai.kaizen.domain.UsagePeriod
 import me.ankitgrai.kaizen.domain.chartDates
 import me.ankitgrai.kaizen.domain.formatHourRange
 import me.ankitgrai.kaizen.domain.formatWeekdayAbbrev
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.isFutureHour
-import me.ankitgrai.kaizen.domain.periodLabel
 import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
 import me.ankitgrai.kaizen.ui.components.HourlyUsageChart
 import me.ankitgrai.kaizen.ui.components.PeriodControls
@@ -55,6 +60,7 @@ import me.ankitgrai.kaizen.viewmodel.UsageViewModel
 @Composable
 fun ReelDetailScreen(
     onBack: () -> Unit,
+    onSetupReels: () -> Unit = {},
     usageViewModel: UsageViewModel = viewModel(),
 ) {
     val reelDays by usageViewModel.reelDays.collectAsStateWithLifecycle()
@@ -62,9 +68,17 @@ fun ReelDetailScreen(
     val reelApps = LocalScreenTimeSettings.current?.reelApps ?: emptySet()
     val today = rememberToday()
     val locale = LocalLocale.current.platformLocale
+    val context = LocalContext.current
+    var countingEnabled by remember { mutableStateOf(ReelSetup.isEnabled(context)) }
     val pager = rememberPeriodPagerState(today)
     var selectedHour by remember(pager.periodDate) {
         mutableIntStateOf(if (pager.periodDate == today) LocalTime.now().hour else -1)
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        countingEnabled = ReelSetup.isEnabled(context)
+        usageViewModel.refreshReel(reelApps)
+        usageViewModel.loadReelHours(pager.selectedDate, reelApps)
     }
 
     LaunchedEffect(reelApps, today) {
@@ -98,6 +112,10 @@ fun ReelDetailScreen(
     } else {
         selectedApps
     }
+    val hasDayHistory = selectedCount > 0 || pager.selectedDate in reelHours.trackedDates
+    val periodHistory = chartDays.filter { !it.isAfter(today) }.sumOf { date ->
+        reelDays[date]?.sumOf { it.count } ?: 0
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         BackTopBar(title = "Reel history", onBack = onBack, tintContent = false)
@@ -116,23 +134,28 @@ fun ReelDetailScreen(
                 spacing = 16.dp,
                 clampToToday = true,
             )
+            if (!countingEnabled) {
+                ReelCountingOffCard(onSetupReels = onSetupReels)
+            }
             if (pager.period == UsagePeriod.DAY) {
-                ReelDayTotal(date = pager.selectedDate, count = selectedCount, today = today)
-                if (hoursAvailable) {
-                    ReelHourChart(
-                        date = pager.selectedDate,
-                        today = today,
-                        countsByHour = dayHours.mapValues { (_, apps) ->
-                            apps.sumOf { it.count }
-                        },
-                        selectedHour = selectedHour,
-                        onHourSelected = { selectedHour = it },
-                        partial = selectedCount > hourSum,
-                    )
-                } else {
-                    ReelHoursUnavailable()
+                if (countingEnabled || hasDayHistory) {
+                    ReelDayTotal(date = pager.selectedDate, count = selectedCount, today = today)
+                    if (hoursAvailable) {
+                        ReelHourChart(
+                            date = pager.selectedDate,
+                            today = today,
+                            countsByHour = dayHours.mapValues { (_, apps) ->
+                                apps.sumOf { it.count }
+                            },
+                            selectedHour = selectedHour,
+                            onHourSelected = { selectedHour = it },
+                            partial = selectedCount > hourSum,
+                        )
+                    } else {
+                        ReelHoursUnavailable()
+                    }
                 }
-            } else {
+            } else if (countingEnabled || periodHistory > 0) {
                 ReelBarChart(
                     days = chartDays.map { date ->
                         DailyReelCount(
@@ -140,16 +163,18 @@ fun ReelDetailScreen(
                             count = reelDays[date]?.sumOf { it.count } ?: 0,
                         )
                     },
-                    title = periodLabel(pager.periodDate, pager.period, locale),
+                    title = "Daily reel counts",
                     period = pager.period,
+                    countingEnabled = countingEnabled,
                     selectedDate = pager.selectedDate,
                     today = today,
                     onDaySelected = { pager.selectDate(it) },
                 )
             }
-            if (shownApps.isNotEmpty()) {
+            val visibleApps = shownApps.filter { it.count > 0 }
+            if (visibleApps.isNotEmpty()) {
                 ReelAppsCard(
-                    apps = shownApps,
+                    apps = visibleApps,
                     date = pager.selectedDate,
                     today = today,
                     hour = if (hoursAvailable && pager.period == UsagePeriod.DAY) {
@@ -246,6 +271,35 @@ private fun ReelAppsCard(
 }
 
 @Composable
+private fun ReelCountingOffCard(
+    onSetupReels: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = chartSurfaceColor()),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(
+                text = "Counting is off",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Enable the accessibility service to count reel swipes on this device.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(onClick = onSetupReels) {
+                Text("Set up reel counting")
+            }
+        }
+    }
+}
+
+@Composable
 private fun ReelHoursUnavailable() {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -328,6 +382,7 @@ private fun ReelBarChart(
     days: List<DailyReelCount>,
     title: String,
     period: UsagePeriod,
+    countingEnabled: Boolean,
     selectedDate: LocalDate,
     today: LocalDate,
     onDaySelected: (LocalDate) -> Unit,
@@ -337,6 +392,7 @@ private fun ReelBarChart(
     val selected = days.firstOrNull { it.date == selectedDate }
         ?: days.lastOrNull { !it.date.isAfter(today) }
         ?: days.lastOrNull()
+    val periodTotal = days.filter { !it.date.isAfter(today) }.sumOf { it.count }
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -349,6 +405,15 @@ private fun ReelBarChart(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
+            if (periodTotal == 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "No reel swipes counted for this period.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                return@Column
+            }
             Spacer(modifier = Modifier.height(16.dp))
             SelectableBarChart(
                 entries = days.map { day ->
@@ -358,7 +423,7 @@ private fun ReelBarChart(
                         id = day.date.toString(),
                         label = reelBarLabel(day.date, period, selectedBar, locale),
                         value = if (future) 0f else day.count.toFloat(),
-                        showBar = !future,
+                        showBar = !future && day.count > 0,
                         clickable = !future,
                         valueLabel = if (!future && period == UsagePeriod.WEEK && day.count > 0) {
                             day.count.toString()
@@ -387,12 +452,20 @@ private fun ReelBarChart(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Text(
-                    text = selected.count.toString(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                if (!countingEnabled && selected.count == 0) {
+                    Text(
+                        text = "Counting is off",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = selected.count.toString(),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
     }

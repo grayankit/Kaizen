@@ -2,7 +2,6 @@ package me.ankitgrai.kaizen.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,7 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -44,7 +49,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -58,8 +62,13 @@ import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.heatmapLevel
 import me.ankitgrai.kaizen.domain.heatmapMonthWeeks
 import me.ankitgrai.kaizen.domain.heatmapWeeks
+import me.ankitgrai.kaizen.ui.components.roundedClickable
+import me.ankitgrai.kaizen.ui.design.CenteredProgress
 import me.ankitgrai.kaizen.ui.design.SelectableChip
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
+import me.ankitgrai.kaizen.ui.theme.heatmapContentColor
+import me.ankitgrai.kaizen.ui.theme.heatmapEmptyBorderColor
+import me.ankitgrai.kaizen.ui.theme.heatmapFillColor
 
 private val CalendarWeekdays = listOf(
     DayOfWeek.MONDAY,
@@ -77,6 +86,8 @@ private val WeekWeekdayLabels = setOf(
     DayOfWeek.FRIDAY,
 )
 
+private val MonthCellHeight = 48.dp
+
 @Composable
 internal fun HistoryHeatmapCard(
     days: List<DailyDeviceUsage>,
@@ -84,6 +95,9 @@ internal fun HistoryHeatmapCard(
     today: LocalDate,
     locale: Locale,
     onDaySelected: (LocalDate) -> Unit,
+    isLoading: Boolean = false,
+    error: String? = null,
+    onRetry: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showMonth by rememberSaveable { mutableStateOf(false) }
@@ -121,7 +135,7 @@ internal fun HistoryHeatmapCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(chartSurfaceColor())
-            .padding(16.dp),
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
@@ -133,7 +147,7 @@ internal fun HistoryHeatmapCard(
                 Text(
                     text = "Calendar heatmap",
                     color = scheme.onSurface,
-                    fontSize = 16.sp,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -141,83 +155,118 @@ internal fun HistoryHeatmapCard(
                 Text(
                     text = if (showMonth) "Monthly intensity" else "Last 12 weeks",
                     color = scheme.onSurfaceVariant,
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SelectableChip(
-                    label = "12 weeks",
-                    selected = !showMonth,
-                    onClick = { showMonth = false },
-                    selectedContainer = scheme.primary,
-                    unselectedContainer = scheme.surfaceContainerHigh,
-                    selectedContent = scheme.onPrimary,
-                    unselectedContent = scheme.onSurfaceVariant,
-                    fontSize = 10.sp,
-                    selectedFontWeight = FontWeight.SemiBold,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                )
-                SelectableChip(
-                    label = "Month",
-                    selected = showMonth,
-                    onClick = { showMonth = true },
-                    selectedContainer = scheme.primary,
-                    unselectedContainer = scheme.surfaceContainerHigh,
-                    selectedContent = scheme.onPrimary,
-                    unselectedContent = scheme.onSurfaceVariant,
-                    fontSize = 10.sp,
-                    selectedFontWeight = FontWeight.SemiBold,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                )
+            if (!isLoading && error == null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SelectableChip(
+                        label = "12 weeks",
+                        selected = !showMonth,
+                        onClick = { showMonth = false },
+                        role = Role.Tab,
+                        selectedContainer = scheme.primary,
+                        unselectedContainer = scheme.surfaceContainerHigh,
+                        selectedContent = scheme.onPrimary,
+                        unselectedContent = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        selectedFontWeight = FontWeight.SemiBold,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                    SelectableChip(
+                        label = "Month",
+                        selected = showMonth,
+                        onClick = { showMonth = true },
+                        role = Role.Tab,
+                        selectedContainer = scheme.primary,
+                        unselectedContainer = scheme.surfaceContainerHigh,
+                        selectedContent = scheme.onPrimary,
+                        unselectedContent = scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        selectedFontWeight = FontWeight.SemiBold,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
 
-        if (showMonth) {
-            MonthNavigation(
-                month = visibleMonth,
-                canGoPrevious = visibleMonth.isAfter(earliestMonth),
-                canGoNext = canPageToMonth(visibleMonth.plusMonths(1), today),
-                locale = locale,
-                onPrevious = { visibleMonthText = visibleMonth.minusMonths(1).toString() },
-                onNext = { visibleMonthText = visibleMonth.plusMonths(1).toString() },
+        when {
+            isLoading -> CenteredProgress(
+                modifier = Modifier.semantics {
+                    contentDescription = "Loading calendar heatmap"
+                },
+                height = 160.dp,
             )
-            MonthHeatmap(
-                month = visibleMonth,
-                weeks = monthWeeks,
-                historyByDate = historyByDate,
-                maxUsage = maxUsage,
-                selectedDate = selectedDate,
-                today = today,
-                locale = locale,
-                onDaySelected = onDaySelected,
-            )
-        } else {
-            WeekHeatmap(
-                weeks = weeks,
-                historyByDate = historyByDate,
-                maxUsage = maxUsage,
-                selectedDate = selectedDate,
-                today = today,
-                locale = locale,
-                onDaySelected = onDaySelected,
-            )
-        }
+            error != null -> Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = error,
+                    color = scheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                ) {
+                    Text("Retry")
+                }
+            }
+            else -> {
+                if (showMonth) {
+                    MonthNavigation(
+                        month = visibleMonth,
+                        canGoPrevious = visibleMonth.isAfter(earliestMonth),
+                        canGoNext = canPageToMonth(visibleMonth.plusMonths(1), today),
+                        locale = locale,
+                        onPrevious = { visibleMonthText = visibleMonth.minusMonths(1).toString() },
+                        onNext = { visibleMonthText = visibleMonth.plusMonths(1).toString() },
+                    )
+                    MonthHeatmap(
+                        month = visibleMonth,
+                        weeks = monthWeeks,
+                        historyByDate = historyByDate,
+                        maxUsage = maxUsage,
+                        selectedDate = selectedDate,
+                        today = today,
+                        locale = locale,
+                        onDaySelected = onDaySelected,
+                    )
+                } else {
+                    WeekHeatmap(
+                        weeks = weeks,
+                        historyByDate = historyByDate,
+                        maxUsage = maxUsage,
+                        selectedDate = selectedDate,
+                        today = today,
+                        locale = locale,
+                    )
+                }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = "Tap a day to open it in History",
-                modifier = Modifier.weight(1f),
-                color = scheme.onSurfaceVariant,
-                fontSize = 10.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            HeatmapLegend()
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    HeatmapLegend()
+                    if (showMonth) {
+                        Text(
+                            text = "Tap a day to open its Day view",
+                            color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    } else {
+                        TextButton(
+                            onClick = { showMonth = true },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "Pick a day in Month view",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -245,7 +294,7 @@ private fun MonthNavigation(
             text = month.atDay(1).formatMonthYear(locale),
             modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -270,17 +319,17 @@ private fun HeatmapNavButton(
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
-            .size(32.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .background(scheme.surfaceContainerHigh)
-            .clickable(enabled = enabled, onClick = onClick),
+            .roundedClickable(CircleShape, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = description,
-            tint = scheme.onSurface.copy(alpha = if (enabled) 0.9f else 0.28f),
-            modifier = Modifier.size(18.dp),
+            tint = scheme.onSurface.copy(alpha = if (enabled) 0.9f else 0.38f),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
@@ -293,9 +342,19 @@ private fun WeekHeatmap(
     selectedDate: LocalDate,
     today: LocalDate,
     locale: Locale,
-    onDaySelected: (LocalDate) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                collectionInfo = CollectionInfo(
+                    rowCount = CalendarWeekdays.size,
+                    columnCount = weeks.size,
+                )
+            },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         CalendarWeekdays.forEachIndexed { rowIndex, weekday ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -308,19 +367,19 @@ private fun WeekHeatmap(
                     } else {
                         ""
                     },
-                    modifier = Modifier.width(12.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.width(16.dp),
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )
-                weeks.forEach { week ->
+                weeks.forEachIndexed { weekIndex, week ->
                     WeekHeatmapCell(
                         day = heatmapDay(week[rowIndex], historyByDate, maxUsage, today),
                         selected = week[rowIndex] == selectedDate,
                         locale = locale,
-                        onDaySelected = onDaySelected,
+                        rowIndex = rowIndex,
+                        columnIndex = weekIndex,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -334,36 +393,51 @@ private fun WeekHeatmapCell(
     day: HeatmapDay,
     selected: Boolean,
     locale: Locale,
-    onDaySelected: (LocalDate) -> Unit,
+    rowIndex: Int,
+    columnIndex: Int,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(4.dp)
-    val clickable = !day.future
+    val level = day.level
+    val emptyBorder = heatmapEmptyBorderColor(scheme)
+    val selectedBorder = if (level != null) {
+        heatmapContentColor(scheme, level)
+    } else {
+        scheme.primary
+    }
     Box(
         modifier = modifier
             .aspectRatio(1f)
             .clip(shape)
-            .background(heatmapCellColor(day))
             .then(
-                if (selected) {
-                    Modifier.border(1.5.dp, scheme.onSurface, shape)
+                if (day.future) {
+                    Modifier
+                } else if (level != null) {
+                    Modifier.background(heatmapFillColor(scheme, level))
+                } else if (!selected) {
+                    Modifier.border(1.dp, emptyBorder, shape)
                 } else {
                     Modifier
-                }
+                },
             )
             .then(
-                if (clickable) {
-                    Modifier.clickable { onDaySelected(day.date) }
+                if (selected && !day.future) {
+                    Modifier.border(2.dp, selectedBorder, shape)
                 } else {
                     Modifier
-                }
+                },
             )
             .semantics(mergeDescendants = true) {
-                if (clickable) role = Role.Button
                 contentDescription = heatmapDescription(day, locale)
                 this.selected = selected
-            }
+                collectionItemInfo = CollectionItemInfo(
+                    rowIndex = rowIndex,
+                    rowSpan = 1,
+                    columnIndex = columnIndex,
+                    columnSpan = 1,
+                )
+            },
     )
 }
 
@@ -378,36 +452,53 @@ private fun MonthHeatmap(
     locale: Locale,
     onDaySelected: (LocalDate) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics {
+                collectionInfo = CollectionInfo(
+                    rowCount = weeks.size,
+                    columnCount = CalendarWeekdays.size,
+                )
+            },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
         ) {
             CalendarWeekdays.forEach { weekday ->
                 Text(
                     text = weekday.getDisplayName(TextStyle.SHORT, locale),
                     modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 10.sp,
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )
             }
         }
-        weeks.forEach { week ->
+        weeks.forEachIndexed { weekIndex, week ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
             ) {
-                week.forEach { date ->
+                week.forEachIndexed { columnIndex, date ->
                     if (YearMonth.from(date) != month) {
-                        Spacer(modifier = Modifier.weight(1f).height(38.dp))
+                        Spacer(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(MonthCellHeight),
+                        )
                     } else {
                         MonthHeatmapCell(
                             day = heatmapDay(date, historyByDate, maxUsage, today),
                             selected = date == selectedDate,
                             locale = locale,
+                            rowIndex = weekIndex,
+                            columnIndex = columnIndex,
                             onDaySelected = onDaySelected,
                             modifier = Modifier.weight(1f),
                         )
@@ -423,45 +514,75 @@ private fun MonthHeatmapCell(
     day: HeatmapDay,
     selected: Boolean,
     locale: Locale,
+    rowIndex: Int,
+    columnIndex: Int,
     onDaySelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(8.dp)
-    val clickable = !day.future
-    Box(
-        modifier = modifier
-            .height(38.dp)
-            .clip(shape)
-            .background(heatmapCellColor(day))
-            .then(
-                if (selected) {
-                    Modifier.border(2.dp, scheme.onSurface, shape)
-                } else {
-                    Modifier
-                }
-            )
-            .then(
-                if (clickable) {
-                    Modifier.clickable { onDaySelected(day.date) }
-                } else {
-                    Modifier
-                }
-            )
-            .semantics(mergeDescendants = true) {
-                if (clickable) role = Role.Button
-                contentDescription = heatmapDescription(day, locale)
-                this.selected = selected
+    val level = day.level
+    val future = day.future
+    val clickable = !future
+    val emptyBorder = heatmapEmptyBorderColor(scheme)
+    val selectedBorder = if (level != null) {
+        heatmapContentColor(scheme, level)
+    } else {
+        scheme.primary
+    }
+    val cellModifier = modifier
+        .height(MonthCellHeight)
+        .clip(shape)
+        .then(
+            when {
+                future -> Modifier
+                level != null -> Modifier.background(heatmapFillColor(scheme, level))
+                !selected -> Modifier.border(1.dp, emptyBorder, shape)
+                else -> Modifier
             },
+        )
+        .then(
+            if (selected && !future) {
+                Modifier.border(2.dp, selectedBorder, shape)
+            } else {
+                Modifier
+            },
+        )
+        .then(
+            if (clickable) {
+                Modifier.roundedClickable(shape) { onDaySelected(day.date) }
+            } else {
+                Modifier
+            },
+        )
+        .semantics(mergeDescendants = true) {
+            contentDescription = heatmapDescription(day, locale)
+            if (clickable) role = Role.Button
+            this.selected = selected
+            collectionItemInfo = CollectionItemInfo(
+                rowIndex = rowIndex,
+                rowSpan = 1,
+                columnIndex = columnIndex,
+                columnSpan = 1,
+            )
+        }
+
+    Box(
+        modifier = cellModifier,
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = day.date.dayOfMonth.toString(),
-            color = heatmapContentColor(day),
-            fontSize = 12.sp,
+            color = when {
+                day.future -> scheme.onSurfaceVariant.copy(alpha = 0.38f)
+                level != null -> heatmapContentColor(scheme, level)
+                else -> scheme.onSurfaceVariant
+            },
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = when {
                 day.isToday -> FontWeight.Bold
                 selected -> FontWeight.SemiBold
+                day.future -> FontWeight.Normal
                 else -> FontWeight.Medium
             },
         )
@@ -471,27 +592,40 @@ private fun MonthHeatmapCell(
 @Composable
 private fun HeatmapLegend() {
     val scheme = MaterialTheme.colorScheme
+    val emptyShape = RoundedCornerShape(3.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .clip(emptyShape)
+                .border(1.dp, heatmapEmptyBorderColor(scheme), emptyShape),
+        )
+        Text(
+            text = "No data",
+            color = scheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = "Less",
             color = scheme.onSurfaceVariant,
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.bodySmall,
         )
         listOf(0, 1, 2, 3, 4).forEach { level ->
             Box(
                 modifier = Modifier
-                    .size(10.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(heatmapLevelColor(level, future = false))
+                    .size(14.dp)
+                    .clip(emptyShape)
+                    .background(heatmapFillColor(scheme, level)),
             )
         }
         Text(
             text = "More",
             color = scheme.onSurfaceVariant,
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.bodySmall,
         )
     }
 }
@@ -525,31 +659,6 @@ private fun heatmapDay(
         level = usage?.let { heatmapLevel(it.totalUsageMillis, maxUsage) },
         future = future,
     )
-}
-
-@Composable
-private fun heatmapCellColor(day: HeatmapDay): Color =
-    heatmapLevelColor(day.level, day.future)
-
-@Composable
-private fun heatmapLevelColor(level: Int?, future: Boolean): Color {
-    val scheme = MaterialTheme.colorScheme
-    return when {
-        level == null -> scheme.onSurface.copy(alpha = if (future) 0.04f else 0.08f)
-        level == 0 -> scheme.primary.copy(alpha = 0.12f)
-        else -> scheme.primary.copy(alpha = 0.25f + (level - 1) * 0.25f)
-    }
-}
-
-@Composable
-private fun heatmapContentColor(day: HeatmapDay): Color {
-    val scheme = MaterialTheme.colorScheme
-    return when {
-        day.future -> scheme.onSurface.copy(alpha = 0.32f)
-        day.level != null && day.level >= 3 -> scheme.onPrimary
-        day.recorded -> scheme.onSurface
-        else -> scheme.onSurfaceVariant
-    }
 }
 
 private fun heatmapDescription(day: HeatmapDay, locale: Locale): String {

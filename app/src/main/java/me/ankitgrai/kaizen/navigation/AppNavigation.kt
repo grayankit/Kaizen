@@ -15,12 +15,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -56,6 +62,8 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import me.ankitgrai.kaizen.ui.components.CurrentScreen
 import me.ankitgrai.kaizen.ui.components.FloatingNavigationBar
+import me.ankitgrai.kaizen.ui.components.floatingNavBarBottomSpace
+import me.ankitgrai.kaizen.ui.design.LocalTabBarClearance
 import me.ankitgrai.kaizen.ui.screens.AppDetailsScreen
 import me.ankitgrai.kaizen.ui.screens.AppsScreen
 import me.ankitgrai.kaizen.ui.screens.HistoryScreen
@@ -183,6 +191,11 @@ fun AppNavigation(
                                 onSeeReelHistory = {
                                     navController.navigate(Routes.REELS)
                                 },
+                                onSetupReels = {
+                                    navController.navigate(Routes.SETTINGS_REELS) {
+                                        launchSingleTop = true
+                                    }
+                                },
                             )
                         }
                     }
@@ -191,6 +204,11 @@ fun AppNavigation(
                     ScreenSurface {
                         ReelDetailScreen(
                             onBack = { navController.popBackStack() },
+                            onSetupReels = {
+                                navController.navigate(Routes.SETTINGS_REELS) {
+                                    launchSingleTop = true
+                                }
+                            },
                             usageViewModel = usageViewModel,
                         )
                     }
@@ -303,16 +321,39 @@ private fun TabDestination(
     onScreenSelected: (CurrentScreen) -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        content()
-        FloatingNavigationBar(
-            selectedDestination = selected,
-            onScreenSelected = onScreenSelected,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, bottom = 16.dp)
-        )
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val bottomSpace = floatingNavBarBottomSpace()
+    val clearance = bottomSpace + 20.dp
+    val scrimHeight = bottomSpace + 28.dp
+    CompositionLocalProvider(LocalTabBarClearance provides clearance) {
+        Box(Modifier.fillMaxSize()) {
+            content()
+            if (!imeVisible) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(scrimHeight)
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color.Transparent,
+                                    0.12f to MaterialTheme.colorScheme.background,
+                                    1f to MaterialTheme.colorScheme.background,
+                                ),
+                            ),
+                        ),
+                )
+                FloatingNavigationBar(
+                    selectedDestination = selected,
+                    onScreenSelected = onScreenSelected,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+                )
+            }
+        }
     }
 }
 

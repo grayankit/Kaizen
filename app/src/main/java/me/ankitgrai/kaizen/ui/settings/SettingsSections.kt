@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
 import me.ankitgrai.kaizen.settings.formatScreenTimeTarget
 import me.ankitgrai.kaizen.settings.snapTargetMinutes
@@ -52,8 +53,8 @@ internal fun ScreenTimeTargetRow(
     onClick: () -> Unit,
 ) {
     SettingsActionRow(
-        title = "Maximum screen time",
-        subtitle = "Daily target for the overview ring",
+        title = "Daily target",
+        subtitle = "Your goal for today's screen time",
         action = formatScreenTimeTarget(minutes),
         onClick = onClick,
     )
@@ -63,6 +64,10 @@ internal fun ScreenTimeTargetRow(
 internal fun WidgetOpacityRow(
     percent: Int,
     onPercentChange: (Int) -> Unit,
+    todayUsageMillis: Long = 0L,
+    targetMinutes: Int = ScreenTimeSettings.DEFAULT_TARGET_MINUTES,
+    countingEnabled: Boolean = true,
+    reelsToday: Int = 0,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
@@ -113,52 +118,108 @@ internal fun WidgetOpacityRow(
                 contentDescription = "Widget background opacity"
             },
         )
-        WidgetOpacityPreview(percent)
+        Text(
+            text = "Widget preview",
+            style = MaterialTheme.typography.labelMedium,
+            color = scheme.onSurfaceVariant,
+        )
+        WidgetOpacityPreview(
+            percent = percent,
+            todayUsageMillis = todayUsageMillis,
+            targetMinutes = targetMinutes,
+            countingEnabled = countingEnabled,
+            reelsToday = reelsToday,
+        )
     }
 }
 
 @Composable
-private fun WidgetOpacityPreview(percent: Int) {
+private fun WidgetOpacityPreview(
+    percent: Int,
+    todayUsageMillis: Long,
+    targetMinutes: Int,
+    countingEnabled: Boolean,
+    reelsToday: Int,
+) {
     val scheme = MaterialTheme.colorScheme
     val background = scheme.background
     val content = scheme.onSurface
-    val muted = scheme.onSurfaceVariant
+    val muted = content
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(96.dp)
+            .height(112.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(
                 Brush.linearGradient(
                     listOf(
-                        Color(0xFF6C63FF),
-                        Color(0xFFB388FF),
-                        Color(0xFFFF8FAB),
+                        scheme.primaryContainer,
+                        scheme.secondaryContainer,
+                        scheme.tertiaryContainer,
                     ),
                 ),
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
+        Row(
             modifier = Modifier
-                .fillMaxWidth(0.62f)
-                .clip(RoundedCornerShape(widgetCornerRadius))
-                .background(background.copy(alpha = percent / 100f))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "2h 15m",
-                color = content,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium,
+            WidgetPreviewTile(
+                value = formatDuration(todayUsageMillis),
+                label = "of ${formatScreenTimeTarget(targetMinutes)}",
+                percent = percent,
+                background = background,
+                content = content,
+                muted = muted,
+                modifier = Modifier.weight(1f),
             )
-            Text(
-                text = "of 6h",
-                color = muted,
-                style = MaterialTheme.typography.bodySmall,
+            WidgetPreviewTile(
+                value = reelsToday.toString(),
+                label = if (countingEnabled) "Reels today" else "Counting is off",
+                percent = percent,
+                background = background,
+                content = content,
+                muted = muted,
+                modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+@Composable
+private fun WidgetPreviewTile(
+    value: String,
+    label: String,
+    percent: Int,
+    background: Color,
+    content: Color,
+    muted: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(widgetCornerRadius))
+            .background(background.copy(alpha = percent / 100f))
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = value,
+            color = content,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+        )
+        Text(
+            text = label,
+            color = muted,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+        )
     }
 }
 
@@ -239,7 +300,7 @@ internal fun ScreenTimeTargetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Maximum screen time") },
+        title = { Text("Daily target") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
@@ -248,7 +309,7 @@ internal fun ScreenTimeTargetDialog(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "The overview ring fills as today's usage approaches this target.",
+                    text = "The ring on Overview compares today's usage with this target.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -259,7 +320,7 @@ internal fun ScreenTimeTargetDialog(
                         ScreenTimeSettings.MAX_TARGET_MINUTES.toFloat(),
                     steps = ScreenTimeSettings.sliderSteps,
                     modifier = Modifier.semantics {
-                        contentDescription = "Maximum screen time"
+                        contentDescription = "Daily target"
                     },
                 )
                 Text(
@@ -282,38 +343,6 @@ internal fun ScreenTimeTargetDialog(
             }
         },
     )
-}
-
-@Composable
-internal fun ReelSetupBlock(
-    serviceOn: Boolean,
-    onOpenAccessibility: () -> Unit,
-    onOpenBattery: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "Counts swipes while Kaizen is closed. It checks view ids to tell the player from the home feed, and does not read captions, names, or messages.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onSurfaceVariant,
-        )
-        SettingsActionRow(
-            title = "Accessibility service",
-            subtitle = if (serviceOn) {
-                "On"
-            } else {
-                "Off. Allow restricted settings: Apps, Kaizen, menu, then enable the service."
-            },
-            action = "Open",
-            onClick = onOpenAccessibility,
-        )
-        SettingsActionRow(
-            title = "Battery",
-            subtitle = "Set use to Unrestricted",
-            action = "Open",
-            onClick = onOpenBattery,
-        )
-    }
 }
 
 @Composable

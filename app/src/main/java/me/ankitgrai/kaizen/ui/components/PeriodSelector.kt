@@ -10,10 +10,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import me.ankitgrai.kaizen.domain.UsagePeriod
 import me.ankitgrai.kaizen.ui.design.SelectableChip
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
@@ -41,10 +41,11 @@ fun PeriodSelector(
                 onClick = { onPeriodSelected(period) },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(14.dp),
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelMedium,
                 selectedFontWeight = FontWeight.SemiBold,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                 fill = true,
+                role = Role.Tab,
                 selectedContainer = MaterialTheme.colorScheme.primaryContainer,
                 unselectedContainer = Color.Transparent,
                 selectedContent = MaterialTheme.colorScheme.primary,

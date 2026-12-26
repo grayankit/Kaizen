@@ -39,7 +39,8 @@ import me.ankitgrai.kaizen.ui.components.PeriodSummaryCard
 import me.ankitgrai.kaizen.ui.components.rememberPeriodPagerState
 import me.ankitgrai.kaizen.ui.components.rememberToday
 import me.ankitgrai.kaizen.ui.design.ScreenHeader
-import me.ankitgrai.kaizen.ui.design.TabScreenPadding
+import me.ankitgrai.kaizen.ui.design.UsageAccessPrompt
+import me.ankitgrai.kaizen.ui.design.tabScreenPadding
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
 import me.ankitgrai.kaizen.viewmodel.DayHoursUiState
 import me.ankitgrai.kaizen.viewmodel.HistoryUiState
@@ -51,6 +52,7 @@ fun HistoryScreen(
     onAppClick: (String) -> Unit = {},
     usageViewModel: UsageViewModel = viewModel(),
 ) {
+    val uiState by usageViewModel.uiState.collectAsStateWithLifecycle()
     val historyState by usageViewModel.historyState.collectAsStateWithLifecycle()
     val dayHoursState by usageViewModel.dayHoursState.collectAsStateWithLifecycle()
     val periodAppsState by usageViewModel.periodAppsState.collectAsStateWithLifecycle()
@@ -59,6 +61,7 @@ fun HistoryScreen(
     var refreshVersion by remember { mutableIntStateOf(0) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        usageViewModel.refresh()
         scope.launch {
             usageViewModel.refreshHistory()
             refreshVersion++
@@ -66,6 +69,8 @@ fun HistoryScreen(
     }
 
     HistoryContent(
+        hasUsageAccess = uiState.hasUsageAccess || uiState.isLoading,
+        onGrantAccess = { usageViewModel.openUsageAccessSettings() },
         historyState = historyState,
         dayHoursState = dayHoursState,
         periodAppsState = periodAppsState,
@@ -85,6 +90,8 @@ fun HistoryScreen(
 
 @Composable
 fun HistoryContent(
+    hasUsageAccess: Boolean = true,
+    onGrantAccess: () -> Unit = {},
     historyState: HistoryUiState,
     dayHoursState: DayHoursUiState = DayHoursUiState(),
     periodAppsState: PeriodAppsUiState = PeriodAppsUiState(),
@@ -132,60 +139,71 @@ fun HistoryContent(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(TabScreenPadding),
+                .padding(tabScreenPadding()),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             ScreenHeader(
                 title = "History",
-                subtitle = "Understand where your time goes.",
+                subtitle = "Patterns across days, weeks, and months.",
             )
-            PeriodControls(
-                state = pager,
-                today = today,
-                locale = locale,
-                spacing = 20.dp,
-                summary = {
-                    PeriodSummaryCard(
-                        period = pager.period,
-                        totalMillis = period.totalUsage,
-                        averageMillis = period.averageUsage,
-                        recordedEmpty = period.recordedDays.isEmpty(),
-                        loading = historyState.isLoading && historyState.days.isEmpty(),
-                        error = historyState.error,
-                        loadingCaption = "Fetching device usage",
-                    )
-                },
-            )
-            HistoryHeatmapCard(
-                days = historyState.days,
-                selectedDate = pager.selectedDate,
-                today = today,
-                locale = locale,
-                onDaySelected = { pager.jumpToDay(it, today) },
-            )
-            HistoryChartCard(
-                historyState = historyState,
-                selectedPeriod = pager.period,
-                periodDate = pager.periodDate,
-                chartDays = period.chartDays,
-                selectedDay = period.selectedDay,
-                dayHoursState = dayHoursState,
-                selectedHour = selectedHour,
-                today = today,
-                locale = locale,
-                onHourSelected = { selectedHour = it },
-                onDaySelected = { pager.selectDate(it) },
-            )
-            HistoryMostUsedCard(
-                selectedPeriod = pager.period,
-                periodDate = pager.periodDate,
-                periodLabel = periodLabel(pager.periodDate, pager.period, locale),
-                periodAppsState = periodAppsState,
-                periodStart = period.periodStart,
-                periodEnd = period.periodEnd,
-                locale = locale,
-                onAppClick = onAppClick,
-            )
+            if (!hasUsageAccess) {
+                UsageAccessPrompt(onGrantAccess = onGrantAccess)
+            } else {
+                PeriodControls(
+                    state = pager,
+                    today = today,
+                    locale = locale,
+                    spacing = 20.dp,
+                    summary = {
+                        PeriodSummaryCard(
+                            period = pager.period,
+                            totalMillis = period.totalUsage,
+                            averageMillis = period.averageUsage,
+                            recordedEmpty = period.recordedDays.isEmpty(),
+                            loading = historyState.isLoading && historyState.days.isEmpty(),
+                            error = historyState.error,
+                            loadingCaption = "Fetching device usage",
+                        )
+                    },
+                )
+                HistoryHeatmapCard(
+                    days = historyState.days,
+                    selectedDate = pager.selectedDate,
+                    today = today,
+                    locale = locale,
+                    onDaySelected = { pager.jumpToDay(it, today) },
+                    isLoading = historyState.isLoading && historyState.days.isEmpty(),
+                    error = historyState.error,
+                    onRetry = onRefresh,
+                )
+                HistoryChartCard(
+                    historyState = historyState,
+                    selectedPeriod = pager.period,
+                    periodDate = pager.periodDate,
+                    chartDays = period.chartDays,
+                    selectedDay = period.selectedDay,
+                    dayHoursState = dayHoursState,
+                    selectedHour = selectedHour,
+                    today = today,
+                    locale = locale,
+                    onHourSelected = { selectedHour = it },
+                    onDaySelected = { pager.selectDate(it) },
+                    onRetry = onRefresh,
+                )
+                HistoryMostUsedCard(
+                    selectedPeriod = pager.period,
+                    periodDate = pager.periodDate,
+                    periodLabel = periodLabel(pager.periodDate, pager.period, locale),
+                    periodAppsState = periodAppsState,
+                    periodStart = period.periodStart,
+                    periodEnd = period.periodEnd,
+                    locale = locale,
+                    onAppClick = onAppClick,
+                    onRetry = {
+                        onLoadMostUsedForPeriod(period.periodStart, period.periodEnd)
+                    },
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
         }
     }

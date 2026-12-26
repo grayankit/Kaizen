@@ -3,11 +3,14 @@ package me.ankitgrai.kaizen.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +52,7 @@ internal fun HistoryChartCard(
     locale: Locale,
     onHourSelected: (Int) -> Unit,
     onDaySelected: (LocalDate) -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -61,7 +65,7 @@ internal fun HistoryChartCard(
         Text(
             text = chartHeading(selectedPeriod),
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
         HistoryChartBody(
@@ -76,6 +80,7 @@ internal fun HistoryChartCard(
             locale = locale,
             onHourSelected = onHourSelected,
             onDaySelected = onDaySelected,
+            onRetry = onRetry,
         )
     }
 }
@@ -99,6 +104,7 @@ private fun HistoryChartBody(
     locale: Locale,
     onHourSelected: (Int) -> Unit,
     onDaySelected: (LocalDate) -> Unit,
+    onRetry: () -> Unit,
 ) {
     if (historyState.isLoading && historyState.days.isEmpty()) {
         CenteredProgress(height = 150.dp)
@@ -106,7 +112,7 @@ private fun HistoryChartBody(
     }
     val error = historyState.error
     if (error != null) {
-        HistoryError(error)
+        HistoryError(error, onRetry)
         return
     }
     if (selectedPeriod == UsagePeriod.DAY) {
@@ -117,9 +123,11 @@ private fun HistoryChartBody(
             today = today,
             hoursReady = hoursReady(dayHoursState, periodDate),
             hoursAvailable = hoursAvailable(dayHoursState, periodDate),
+            hoursError = dayHoursState.error,
             selectedHourUsage = dayHoursState.hours.firstOrNull { it.hour == selectedHour },
             locale = locale,
             onHourSelected = onHourSelected,
+            onRetry = onRetry,
         )
     } else {
         PeriodHistoryBody(
@@ -134,11 +142,21 @@ private fun HistoryChartBody(
 }
 
 @Composable
-private fun HistoryError(message: String) {
-    Text(
-        text = "Couldn't load your usage history.\n$message",
-        color = MaterialTheme.colorScheme.error,
-    )
+private fun HistoryError(message: String, onRetry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = message,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TextButton(
+            onClick = onRetry,
+            modifier = Modifier.heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+        ) {
+            Text("Retry")
+        }
+    }
 }
 
 private fun hoursReady(state: DayHoursUiState, periodDate: LocalDate): Boolean {
@@ -157,12 +175,18 @@ private fun DayHistoryBody(
     today: LocalDate,
     hoursReady: Boolean,
     hoursAvailable: Boolean,
+    hoursError: String?,
     selectedHourUsage: HourlyDeviceUsage?,
     locale: Locale,
     onHourSelected: (Int) -> Unit,
+    onRetry: () -> Unit,
 ) {
     if (!hoursReady) {
         CenteredProgress(height = 150.dp)
+        return
+    }
+    if (hoursError != null) {
+        HistoryError(hoursError, onRetry)
         return
     }
     if (!hoursAvailable) {
@@ -207,6 +231,18 @@ private fun PeriodHistoryBody(
     locale: Locale,
     onDaySelected: (LocalDate) -> Unit,
 ) {
+    if (chartDays.none { it.recorded && it.totalUsageMillis > 0L }) {
+        Text(
+            text = if (chartDays.none { it.recorded }) {
+                "No recorded usage for this period."
+            } else {
+                "No screen time recorded for this period."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
     HistoryUsageChart(
         days = chartDays,
         selectedDate = selectedDay?.date,
@@ -256,7 +292,7 @@ private fun HistoryUsageChart(
                     }
                 },
                 value = day.totalUsageMillis.toFloat(),
-                showBar = day.recorded,
+                showBar = day.recorded && day.totalUsageMillis > 0L,
                 clickable = !day.date.isAfter(today),
                 contentDescription = "${day.date.formatWeekdayDate(locale)}, ${
                     if (day.recorded) formatDuration(day.totalUsageMillis) else "No usage data"

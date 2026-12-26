@@ -6,10 +6,12 @@ import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -21,32 +23,41 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import me.ankitgrai.kaizen.ui.components.CreateCategoryDialog
 import me.ankitgrai.kaizen.ui.components.SelectCategoryDialog
 import me.ankitgrai.kaizen.ui.components.roundedClickable
+import me.ankitgrai.kaizen.ui.design.UsageAccessPrompt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -54,10 +65,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.launch
 import me.ankitgrai.kaizen.data.usage.DailyAppUsage
 import me.ankitgrai.kaizen.domain.UsagePeriod
+import me.ankitgrai.kaizen.domain.categorizeApp
 import me.ankitgrai.kaizen.domain.chartDates
 import me.ankitgrai.kaizen.domain.formatDuration
+import me.ankitgrai.kaizen.domain.formatUsageDuration
 import me.ankitgrai.kaizen.domain.isFutureHour
 import me.ankitgrai.kaizen.domain.formatShortDayMonth
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
@@ -105,6 +119,26 @@ fun AppDetailsScreen(
         usageViewModel.loadAppDetails(packageName)
     }
 
+    if (!uiState.hasUsageAccess && !uiState.isLoading) {
+        Scaffold(
+            topBar = {
+                BackTopBar(
+                    title = "App details",
+                    onBack = onBack,
+                    useDefaultColors = true,
+                )
+            },
+        ) { innerPadding ->
+            UsageAccessPrompt(
+                onGrantAccess = { usageViewModel.openUsageAccessSettings() },
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+            )
+        }
+        return
+    }
+
     AppDetailsContent(
         packageName = packageName,
         onBack = onBack,
@@ -117,6 +151,7 @@ fun AppDetailsScreen(
         onAssignCategory = { category -> usageViewModel.setAppCategory(packageName, category) },
         onResetCategory = { usageViewModel.resetAppCategory(packageName) },
         onCreateCategory = { name, onResult -> usageViewModel.addCategory(name, onResult) },
+        onRetryDetails = { usageViewModel.loadAppDetails(packageName) },
     )
 }
 
@@ -133,6 +168,7 @@ fun AppDetailsContent(
     onAssignCategory: (String) -> Unit = {},
     onResetCategory: () -> Unit = {},
     onCreateCategory: (String, (Result<Unit>) -> Unit) -> Unit = { _, _ -> },
+    onRetryDetails: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val locale = LocalLocale.current.platformLocale
@@ -177,10 +213,13 @@ fun AppDetailsContent(
     val periodTotal = recordedDays.sumOf { it.millis }
     val periodAverage = if (recordedDays.isEmpty()) 0L else periodTotal / recordedDays.size
     val loadingEmpty = detailsState.isLoading && detailsState.history.isEmpty()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     var showSelectCategoryDialog by remember { mutableStateOf(false) }
     var showCreateCategoryDialog by remember { mutableStateOf(false) }
     var createCategoryError by remember { mutableStateOf<String?>(null) }
+    var pendingCategoryAssignment by remember { mutableStateOf<PendingAppCategoryAssignment?>(null) }
 
     if (showSelectCategoryDialog) {
         SelectCategoryDialog(
@@ -188,15 +227,48 @@ fun AppDetailsContent(
             currentCategory = app?.category ?: "Other",
             availableCategories = availableCategories,
             hasCustomOverride = hasCustomOverride,
+            defaultCategory = categorizeApp(packageName, app?.name ?: packageName),
             onCategorySelected = { category ->
+                val previousCategory = app?.category ?: category
+                val hadOverride = hasCustomOverride
                 onAssignCategory(category)
                 showSelectCategoryDialog = false
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val result = snackbarHostState.showSnackbar(
+                        message = "Moved to $category",
+                        actionLabel = "Undo",
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        if (hadOverride) {
+                            onAssignCategory(previousCategory)
+                        } else {
+                            onResetCategory()
+                        }
+                    }
+                }
             },
             onResetToDefault = {
+                val previousCategory = app?.category ?: "Other"
+                val hadOverride = hasCustomOverride
                 onResetCategory()
                 showSelectCategoryDialog = false
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val result = snackbarHostState.showSnackbar(
+                        message = "Category reset",
+                        actionLabel = "Undo",
+                    )
+                    if (result == SnackbarResult.ActionPerformed && hadOverride) {
+                        onAssignCategory(previousCategory)
+                    }
+                }
             },
             onCreateCategoryClick = {
+                pendingCategoryAssignment = PendingAppCategoryAssignment(
+                    previousCategory = app?.category ?: "Other",
+                    hadOverride = hasCustomOverride,
+                )
                 showSelectCategoryDialog = false
                 createCategoryError = null
                 showCreateCategoryDialog = true
@@ -208,17 +280,37 @@ fun AppDetailsContent(
     if (showCreateCategoryDialog) {
         CreateCategoryDialog(
             errorMessage = createCategoryError,
+            onInputChange = { createCategoryError = null },
             onDismiss = {
                 showCreateCategoryDialog = false
                 createCategoryError = null
+                pendingCategoryAssignment = null
             },
             onConfirm = { name ->
                 onCreateCategory(name) { result ->
                     result.fold(
                         onSuccess = {
+                            val pending = pendingCategoryAssignment
                             onAssignCategory(name)
                             showCreateCategoryDialog = false
                             createCategoryError = null
+                            pendingCategoryAssignment = null
+                            if (pending != null) {
+                                scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    val snackbar = snackbarHostState.showSnackbar(
+                                        message = "Moved to $name",
+                                        actionLabel = "Undo",
+                                    )
+                                    if (snackbar == SnackbarResult.ActionPerformed) {
+                                        if (pending.hadOverride) {
+                                            onAssignCategory(pending.previousCategory)
+                                        } else {
+                                            onResetCategory()
+                                        }
+                                    }
+                                }
+                            }
                         },
                         onFailure = { error ->
                             createCategoryError = error.message ?: "Failed to create category"
@@ -237,6 +329,7 @@ fun AppDetailsContent(
                 useDefaultColors = true,
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -262,28 +355,34 @@ fun AppDetailsContent(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
+                    val categoryLabel = app?.category ?: "Application"
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .roundedClickable(RoundedCornerShape(8.dp)) {
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Change category, currently $categoryLabel"
+                            }
+                            .roundedClickable(RoundedCornerShape(12.dp)) {
                                 showSelectCategoryDialog = true
                             }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
-                            text = app?.category ?: "Application",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = categoryLabel,
+                            style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Icon(
                             imageVector = Icons.Outlined.Edit,
-                            contentDescription = "Edit Category",
+                            contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(12.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }
@@ -297,11 +396,13 @@ fun AppDetailsContent(
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
-                        text = "Today's Usage",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "TODAY'S USAGE",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = formatDuration(todayUsage),
+                        text = formatUsageDuration(todayUsage),
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -324,6 +425,7 @@ fun AppDetailsContent(
                         recordedEmpty = recordedDays.isEmpty(),
                         loading = loadingEmpty,
                         error = detailsState.error,
+                        onRetry = onRetryDetails,
                     )
                 },
             )
@@ -335,6 +437,7 @@ fun AppDetailsContent(
                     packageName = packageName,
                     selectedHour = selectedHour,
                     onHourSelected = { selectedHour = it },
+                    onRetry = { onLoadHours(pager.periodDate) },
                 )
             } else {
                 AppHistoryChart(
@@ -345,9 +448,10 @@ fun AppDetailsContent(
                     loading = loadingEmpty,
                     error = detailsState.error,
                     onDaySelected = { pager.selectDate(it) },
+                    onRetry = onRetryDetails,
                 )
             }
-            Button(
+            OutlinedButton(
                 onClick = {
                     val intent = Intent(
                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -402,6 +506,7 @@ private fun AppHourChart(
     packageName: String,
     selectedHour: Int,
     onHourSelected: (Int) -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     val locale = LocalLocale.current.platformLocale
     val ready = hoursState.packageName == packageName &&
@@ -419,11 +524,27 @@ private fun AppHourChart(
         Text(
             text = "Usage by hour",
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
         when {
             !ready -> CenteredProgress(height = 150.dp)
+            hoursState.error != null -> Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = hoursState.error,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                ) {
+                    Text("Retry")
+                }
+            }
             !hoursState.available -> Text(
                 text = "Hourly usage isn't available for this day.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -459,6 +580,7 @@ private fun AppHistoryChart(
     loading: Boolean,
     error: String?,
     onDaySelected: (LocalDate) -> Unit,
+    onRetry: () -> Unit = {},
 ) {
     val locale = LocalLocale.current.platformLocale
     Column(
@@ -472,14 +594,35 @@ private fun AppHistoryChart(
         Text(
             text = if (period == UsagePeriod.MONTH) "Usage by day" else "Daily screen time",
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
         when {
             loading -> CenteredProgress(height = 150.dp)
-            error != null && days.none { it.recorded } -> Text(
-                text = error,
-                color = MaterialTheme.colorScheme.error,
+            error != null && days.none { it.recorded } -> Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = error,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                ) {
+                    Text("Retry")
+                }
+            }
+            days.none { it.millis > 0L } -> Text(
+                text = if (days.none { it.recorded }) {
+                    "No recorded usage for this period."
+                } else {
+                    "No screen time recorded for this period."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> {
                 SelectableBarChart(
@@ -489,7 +632,7 @@ private fun AppHistoryChart(
                             id = day.date.toString(),
                             label = appBarLabel(day.date, period, selected, locale),
                             value = day.millis.toFloat(),
-                            showBar = day.recorded,
+                            showBar = day.recorded && day.millis > 0L,
                             clickable = !day.date.isAfter(today),
                             contentDescription = "${day.date.formatWeekdayDate(locale)}, ${
                                 if (day.recorded) formatDuration(day.millis) else "No usage data"
@@ -570,3 +713,8 @@ private fun AppDetailsScreenPreview() {
         )
     }
 }
+
+private data class PendingAppCategoryAssignment(
+    val previousCategory: String,
+    val hadOverride: Boolean,
+)

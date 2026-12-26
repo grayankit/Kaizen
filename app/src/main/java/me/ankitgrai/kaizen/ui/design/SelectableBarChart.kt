@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +40,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.ankitgrai.kaizen.ui.components.roundedClickable
+import me.ankitgrai.kaizen.ui.theme.chartAccentBarColor
+import me.ankitgrai.kaizen.ui.theme.chartMutedBarColor
 
 data class BarEntry(
     val id: String,
@@ -83,7 +86,7 @@ data class BarChartStyle(
     val fixedItemWidth: Dp = 42.dp,
     val clickCorner: Dp = 12.dp,
     val labelStyle: BarLabelStyle = BarLabelStyle.Medium,
-    val labelFontSize: TextUnit = 10.sp,
+    val labelFontSize: TextUnit = 12.sp,
     val labelHeight: Dp = 14.dp,
 ) {
     companion object {
@@ -107,12 +110,12 @@ data class BarChartStyle(
             equalWidthUpTo = 7,
             fixedItemWidth = 48.dp,
             labelStyle = BarLabelStyle.Fixed,
-            labelFontSize = 10.sp,
+            labelFontSize = 12.sp,
         )
         val ReelWeek = BarChartStyle(
             palette = BarPalette.Muted,
             layout = BarLayout.Stacked,
-            chartHeight = 152.dp,
+            chartHeight = 176.dp,
             maxBarHeight = 120.dp,
             barWidth = 22.dp,
             itemSpacing = 10.dp,
@@ -129,7 +132,7 @@ data class BarChartStyle(
             equalWidthUpTo = 7,
             fixedItemWidth = 48.dp,
             labelStyle = BarLabelStyle.Fixed,
-            labelFontSize = 10.sp,
+            labelFontSize = 12.sp,
         )
         val HistoryHours = BarChartStyle(
             palette = BarPalette.Accent,
@@ -142,7 +145,7 @@ data class BarChartStyle(
             fixedItemWidth = 48.dp,
             clickCorner = 10.dp,
             labelStyle = BarLabelStyle.Fixed,
-            labelFontSize = 9.sp,
+            labelFontSize = 11.sp,
         )
         val AppWeek = BarChartStyle(
             palette = BarPalette.Accent,
@@ -228,12 +231,11 @@ private fun RowScope.StackedBar(
             Text(
                 text = entry.valueLabel,
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(2.dp))
         }
-        if (entry.showBar) {
+        if (entry.showBar && entry.value > 0f) {
             Box(
                 modifier = Modifier
                     .width(style.barWidth)
@@ -361,7 +363,7 @@ private fun PlotBar(
                 .height(style.chartHeight),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            if (entry.showBar) {
+            if (entry.showBar && entry.value > 0f) {
                 Box(
                     modifier = Modifier
                         .width(style.barWidth)
@@ -409,13 +411,11 @@ private fun barHeight(entry: BarEntry, style: BarChartStyle, maxValue: Float): D
 }
 
 @Composable
-private fun barColor(selected: Boolean, palette: BarPalette): Color {
-    val primary = MaterialTheme.colorScheme.primary
-    return when (palette) {
-        BarPalette.Muted -> if (selected) primary else MaterialTheme.colorScheme.surfaceVariant
-        BarPalette.Accent -> if (selected) primary else primary.copy(alpha = 0.65f)
+private fun barColor(selected: Boolean, palette: BarPalette): Color =
+    when (palette) {
+        BarPalette.Muted -> chartMutedBarColor(MaterialTheme.colorScheme, selected)
+        BarPalette.Accent -> chartAccentBarColor(MaterialTheme.colorScheme, selected)
     }
-}
 
 @Composable
 private fun BarLabel(
@@ -448,7 +448,7 @@ private fun BarLabel(
         )
         BarLabelStyle.Fixed -> Text(
             text = label,
-            modifier = Modifier.height(style.labelHeight),
+            modifier = Modifier.heightIn(min = style.labelHeight),
             color = color,
             fontSize = style.labelFontSize,
             fontWeight = weight,

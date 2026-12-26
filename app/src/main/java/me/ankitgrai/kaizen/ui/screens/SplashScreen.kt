@@ -88,7 +88,7 @@ fun SplashScreen(
             Text(
                 text = "Kaizen",
                 color = MaterialTheme.colorScheme.onBackground,
-                fontSize = 32.sp,
+                style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp
             )
@@ -98,7 +98,7 @@ fun SplashScreen(
             Text(
                 text = "改善 · continuous improvement",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodyMedium,
                 letterSpacing = 0.5.sp
             )
         }

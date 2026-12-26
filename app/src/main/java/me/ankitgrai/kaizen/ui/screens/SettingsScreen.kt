@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -66,7 +68,7 @@ fun SettingsScreen(
     val screenTime = LocalScreenTimeSettings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var showTargetDialog by remember { mutableStateOf(false) }
     var widgetOpacity by remember { mutableIntStateOf(WidgetSettings.readOpacityPercent(context)) }
     var serviceOn by remember { mutableStateOf(ReelSetup.isEnabled(context)) }
@@ -77,6 +79,8 @@ fun SettingsScreen(
 
     val categories by usageViewModel.categories.collectAsStateWithLifecycle()
     val customCategories by usageViewModel.customCategories.collectAsStateWithLifecycle()
+    val usageUiState by usageViewModel.uiState.collectAsStateWithLifecycle()
+    val reelCountsToday by usageViewModel.reelCountsToday.collectAsStateWithLifecycle()
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -129,6 +133,8 @@ fun SettingsScreen(
         val choices = ReelApps.installedChoices(context)
         reelChoices = choices
         screenTime?.syncReelApps(choices.map { it.packageName }.toSet())
+        usageViewModel.refresh()
+        usageViewModel.refreshReel(screenTime?.reelApps ?: emptySet())
     }
 
     val title = when (page) {
@@ -149,13 +155,16 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .navigationBarsPadding(),
         ) {
-            SettingsSearchField(
-                query = query,
-                onQueryChange = { query = it },
-                hint = if (page == SettingsPage.Menu) "Search settings" else "Search $title",
-            )
+            if (page == SettingsPage.Menu) {
+                SettingsSearchField(
+                    query = query,
+                    onQueryChange = { query = it },
+                    hint = "Search settings",
+                )
+            }
             Column(modifier = Modifier.padding(top = 16.dp)) {
                 when (page) {
                     SettingsPage.Menu -> SettingsMenuPage(
@@ -174,6 +183,8 @@ fun SettingsScreen(
                         totalCount = categories.size,
                         onTarget = { showTargetDialog = true },
                         onManageCategories = onManageCategories,
+                        hasUsageAccess = usageUiState.hasUsageAccess,
+                        onOpenUsageAccess = { usageViewModel.openUsageAccessSettings() },
                     )
                     SettingsPage.Reels -> ReelPage(
                         query = query,
@@ -181,6 +192,7 @@ fun SettingsScreen(
                         choices = reelChoices,
                         enabled = screenTime?.reelApps ?: emptySet(),
                         onOpenAccessibility = { ReelSetup.openAccessibilitySettings(context) },
+                        onOpenAppInfo = { ReelSetup.openAppInfoSettings(context) },
                         onOpenBattery = { ReelSetup.openBatterySettings(context) },
                         onCheckedChange = { packageName, enabled ->
                             val installed = reelChoices.map { it.packageName }.toSet()
@@ -208,6 +220,11 @@ fun SettingsScreen(
                             WidgetSettings.writeOpacityPercent(context, percent)
                             WidgetUpdater.publishAppearance(context)
                         },
+                        todayUsageMillis = usageUiState.totalUsageMillis,
+                        targetMinutes = screenTime?.targetMinutes
+                            ?: ScreenTimeSettings.DEFAULT_TARGET_MINUTES,
+                        countingEnabled = serviceOn,
+                        reelsToday = reelCountsToday.sumOf { it.count },
                     )
                     SettingsPage.Backup -> BackupPage(
                         query = query,

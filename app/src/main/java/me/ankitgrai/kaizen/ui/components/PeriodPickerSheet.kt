@@ -133,7 +133,7 @@ private fun PeriodPickerContent(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
         )
@@ -143,7 +143,7 @@ private fun PeriodPickerContent(
                 .fillMaxWidth()
                 .padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 8.dp),
             color = MaterialTheme.colorScheme.primary,
-            fontSize = 22.sp,
+            style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -173,7 +173,7 @@ private fun PeriodPickerContent(
                     .align(Alignment.CenterHorizontally)
                     .padding(top = 8.dp, bottom = 12.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
             )
         } else {
             Button(
@@ -221,7 +221,7 @@ private fun DayWeekPicker(
                     text = day.getDisplayName(TextStyle.SHORT, locale),
                     modifier = Modifier.weight(1f),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -337,7 +337,7 @@ private fun PickerHeader(
             text = title,
             modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 16.sp,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -362,7 +362,7 @@ private fun PagerIconButton(
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
-            .size(36.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .background(scheme.surfaceContainerHigh)
             .clickable(enabled = enabled, onClick = onClick),
@@ -398,7 +398,7 @@ private fun DayCell(
     }
     Box(
         modifier = modifier
-            .height(42.dp)
+            .height(48.dp)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
                 contentDescription = describeDay(date, locale)
@@ -409,7 +409,7 @@ private fun DayCell(
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .size(36.dp)
                 .then(
                     if (isToday && !selected) {
                         Modifier.border(1.5.dp, scheme.primary, CircleShape)
@@ -423,7 +423,7 @@ private fun DayCell(
             Text(
                 text = date.dayOfMonth.toString(),
                 color = content,
-                fontSize = 14.sp,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (selected || isToday) FontWeight.SemiBold else FontWeight.Medium,
             )
         }
@@ -475,7 +475,7 @@ private fun MonthCell(
         Text(
             text = label,
             color = content,
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected || current) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

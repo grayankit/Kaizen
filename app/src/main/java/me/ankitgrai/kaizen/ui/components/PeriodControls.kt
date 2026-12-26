@@ -4,16 +4,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,12 +39,13 @@ import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 class PeriodPagerState internal constructor(
     initialPeriod: UsagePeriod,
     initialDate: LocalDate,
+    initialSelectedDate: LocalDate = initialDate,
 ) {
     var period by mutableStateOf(initialPeriod)
         private set
     var periodDate by mutableStateOf(initialDate)
         private set
-    var selectedDate by mutableStateOf(initialDate)
+    var selectedDate by mutableStateOf(initialSelectedDate)
         private set
 
     fun selectPeriod(choice: UsagePeriod, today: LocalDate) {
@@ -73,13 +79,32 @@ class PeriodPagerState internal constructor(
     }
 }
 
+private val PeriodPagerStateSaver = listSaver<PeriodPagerState, Any>(
+    save = { state ->
+        listOf(
+            state.period.name,
+            state.periodDate.toEpochDay(),
+            state.selectedDate.toEpochDay(),
+        )
+    },
+    restore = { values ->
+        PeriodPagerState(
+            initialPeriod = UsagePeriod.valueOf(values[0] as String),
+            initialDate = LocalDate.ofEpochDay(values[1] as Long),
+            initialSelectedDate = LocalDate.ofEpochDay(values[2] as Long),
+        )
+    },
+)
+
 @Composable
 fun rememberPeriodPagerState(
     today: LocalDate,
     initialPeriod: UsagePeriod = UsagePeriod.WEEK,
     key: Any? = Unit,
 ): PeriodPagerState {
-    return remember(key) { PeriodPagerState(initialPeriod, today) }
+    return rememberSaveable(key, saver = PeriodPagerStateSaver) {
+        PeriodPagerState(initialPeriod, today)
+    }
 }
 
 @Composable
@@ -146,6 +171,7 @@ fun PeriodSummaryCard(
     error: String?,
     modifier: Modifier = Modifier,
     loadingCaption: String = "Fetching usage",
+    onRetry: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -158,13 +184,13 @@ fun PeriodSummaryCard(
         Text(
             text = periodUsageHeading(period),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            text = if (loading) "Loading..." else formatDuration(totalMillis),
+            text = if (loading) "Loading…" else formatDuration(totalMillis),
             color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 27.sp,
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
         )
         Text(
@@ -180,8 +206,17 @@ fun PeriodSummaryCard(
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
             },
-            fontSize = 11.sp,
+            style = MaterialTheme.typography.bodySmall,
         )
+        if (error != null && !loading && onRetry != null) {
+            TextButton(
+                onClick = onRetry,
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+            ) {
+                Text("Retry")
+            }
+        }
     }
 }
 

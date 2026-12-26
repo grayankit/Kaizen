@@ -35,7 +35,7 @@ fun HourlyUsageChart(
                     ""
                 },
                 value = usage.toFloat(),
-                showBar = !future,
+                showBar = !future && usage > 0L,
                 clickable = !future,
                 contentDescription = buildString {
                     append(formatHourRange(hour, locale))
