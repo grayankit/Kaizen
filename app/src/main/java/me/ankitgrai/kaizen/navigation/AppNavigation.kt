@@ -23,9 +23,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -84,9 +88,13 @@ private object Routes {
 }
 
 @Composable
-fun AppNavigation() {
+fun AppNavigation(
+    requestedShortcut: ShortcutTarget? = null,
+    onShortcutHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val usageViewModel: UsageViewModel = viewModel()
+    var splashFinished by rememberSaveable { mutableStateOf(false) }
     val openTab: (CurrentScreen) -> Unit = { destination ->
         val route = when (destination) {
             CurrentScreen.Overview -> Routes.OVERVIEW
@@ -102,6 +110,23 @@ fun AppNavigation() {
                 restoreState = true
             }
         }
+    }
+    LaunchedEffect(requestedShortcut, splashFinished) {
+        val target = requestedShortcut ?: return@LaunchedEffect
+        if (!splashFinished) return@LaunchedEffect
+        when (target) {
+            ShortcutTarget.Overview -> openTab(CurrentScreen.Overview)
+            ShortcutTarget.History -> openTab(CurrentScreen.History)
+            ShortcutTarget.Reels -> navController.navigate(Routes.REELS) {
+                popUpTo(Routes.OVERVIEW) { saveState = true }
+                launchSingleTop = true
+            }
+            ShortcutTarget.Settings -> navController.navigate(Routes.SETTINGS) {
+                popUpTo(Routes.OVERVIEW) { saveState = true }
+                launchSingleTop = true
+            }
+        }
+        onShortcutHandled()
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -130,6 +155,7 @@ fun AppNavigation() {
                                 // from Overview exits the app instead of returning here
                                 popUpTo(Routes.SPLASH) { inclusive = true }
                             }
+                            splashFinished = true
                         }
                     )
                 }

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_overview"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="overview"
+        android:shortcutLongLabel="@string/shortcut_overview_long"
+        android:shortcutShortLabel="@string/shortcut_overview_short">
+        <intent
+            android:action="me.ankitgrai.kaizen.action.OPEN_SHORTCUT"
+            android:targetClass="me.ankitgrai.kaizen.MainActivity"
+            android:targetPackage="me.ankitgrai.kaizen">
+            <extra
+                android:name="me.ankitgrai.kaizen.extra.SHORTCUT_DESTINATION"
+                android:value="overview" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_history"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="history"
+        android:shortcutLongLabel="@string/shortcut_history_long"
+        android:shortcutShortLabel="@string/shortcut_history_short">
+        <intent
+            android:action="me.ankitgrai.kaizen.action.OPEN_SHORTCUT"
+            android:targetClass="me.ankitgrai.kaizen.MainActivity"
+            android:targetPackage="me.ankitgrai.kaizen">
+            <extra
+                android:name="me.ankitgrai.kaizen.extra.SHORTCUT_DESTINATION"
+                android:value="history" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_reels"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="reels"
+        android:shortcutLongLabel="@string/shortcut_reels_long"
+        android:shortcutShortLabel="@string/shortcut_reels_short">
+        <intent
+            android:action="me.ankitgrai.kaizen.action.OPEN_SHORTCUT"
+            android:targetClass="me.ankitgrai.kaizen.MainActivity"
+            android:targetPackage="me.ankitgrai.kaizen">
+            <extra
+                android:name="me.ankitgrai.kaizen.extra.SHORTCUT_DESTINATION"
+                android:value="reels" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_settings"
+        android:shortcutDisabledMessage="@string/shortcut_disabled"
+        android:shortcutId="settings"
+        android:shortcutLongLabel="@string/shortcut_settings_long"
+        android:shortcutShortLabel="@string/shortcut_settings_short">
+        <intent
+            android:action="me.ankitgrai.kaizen.action.OPEN_SHORTCUT"
+            android:targetClass="me.ankitgrai.kaizen.MainActivity"
+            android:targetPackage="me.ankitgrai.kaizen">
+            <extra
+                android:name="me.ankitgrai.kaizen.extra.SHORTCUT_DESTINATION"
+                android:value="settings" />
+        </intent>
+    </shortcut>
+</shortcuts>
