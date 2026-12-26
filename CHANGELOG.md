@@ -2,6 +2,15 @@
 
 All notable changes to Kaizen are documented here. Each GitHub release uses the section for its tag as the release notes.
 
+## [0.3.3] - 2026-12-26
+
+### Added
+- Export and import app data from Settings → Data. Backups are versioned JSON files containing usage history, hourly details, reel counts, categories, and app settings; imports validate the file, confirm before replacing local data, and refresh the UI and widgets.
+- Calendar heatmap in History with 12-week and monthly screen-time intensity views. Tapping a day jumps to that day in History using existing daily history.
+
+### Fixed
+- Launcher shortcut icons now use adaptive icons so they display properly instead of blank white squares.
+
 ## [0.3.2] - 2026-12-26
 
 ### Added
