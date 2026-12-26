@@ -2,19 +2,14 @@ package me.ankitgrai.kaizen.ui.screens
 
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,12 +18,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,32 +30,17 @@ import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.launch
 import me.ankitgrai.kaizen.data.usage.DailyDeviceUsage
-import me.ankitgrai.kaizen.data.usage.HourlyDeviceUsage
 import me.ankitgrai.kaizen.domain.UsagePeriod
-import me.ankitgrai.kaizen.domain.chartDates
-import me.ankitgrai.kaizen.domain.formatDuration
-import me.ankitgrai.kaizen.domain.formatShortDayMonth
-import me.ankitgrai.kaizen.domain.formatWeekdayDate
-import me.ankitgrai.kaizen.domain.formatWeekdayShort
-import me.ankitgrai.kaizen.domain.isFutureHour
+import me.ankitgrai.kaizen.domain.historyPeriod
 import me.ankitgrai.kaizen.domain.periodLabel
-import me.ankitgrai.kaizen.ui.components.HourUsageDetail
-import me.ankitgrai.kaizen.ui.components.HourlyUsageChart
 import me.ankitgrai.kaizen.ui.components.KaizenPullToRefresh
 import me.ankitgrai.kaizen.ui.components.PeriodControls
 import me.ankitgrai.kaizen.ui.components.PeriodSummaryCard
 import me.ankitgrai.kaizen.ui.components.rememberPeriodPagerState
 import me.ankitgrai.kaizen.ui.components.rememberToday
-import me.ankitgrai.kaizen.ui.design.BarChartStyle
-import me.ankitgrai.kaizen.ui.design.BarEntry
-import me.ankitgrai.kaizen.ui.design.CenteredProgress
-import me.ankitgrai.kaizen.ui.design.MostUsedApps
 import me.ankitgrai.kaizen.ui.design.ScreenHeader
-import me.ankitgrai.kaizen.ui.design.SelectableBarChart
 import me.ankitgrai.kaizen.ui.design.TabScreenPadding
-import me.ankitgrai.kaizen.ui.design.UsageDetailCard
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
-import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 import me.ankitgrai.kaizen.viewmodel.DayHoursUiState
 import me.ankitgrai.kaizen.viewmodel.HistoryUiState
 import me.ankitgrai.kaizen.viewmodel.PeriodAppsUiState
@@ -211,66 +188,6 @@ private fun defaultSelectedHour(periodDate: LocalDate, today: LocalDate): Int {
     return if (periodDate == today) LocalTime.now().hour else -1
 }
 
-private data class HistoryPeriod(
-    val chartDays: List<DailyDeviceUsage>,
-    val periodStart: LocalDate,
-    val periodEnd: LocalDate,
-    val selectedDay: DailyDeviceUsage?,
-    val recordedDays: List<DailyDeviceUsage>,
-    val totalUsage: Long,
-    val averageUsage: Long,
-)
-
-private fun historyPeriod(
-    days: List<DailyDeviceUsage>,
-    selectedPeriod: UsagePeriod,
-    periodDate: LocalDate,
-    selectedDate: LocalDate,
-    today: LocalDate,
-): HistoryPeriod {
-    val historyByDate = days.associateBy { it.date }
-    val chartDays = chartDates(selectedPeriod, periodDate).map { date ->
-        historyByDate[date] ?: DailyDeviceUsage(
-            date = date,
-            totalUsageMillis = 0L,
-            recorded = false,
-        )
-    }
-    val recordedDays = chartDays.filter { recordedOn(it, today, historyByDate) }
-    val totalUsage = recordedDays.sumOf { it.totalUsageMillis }
-    return HistoryPeriod(
-        chartDays = chartDays,
-        periodStart = chartDays.first().date,
-        periodEnd = chartDays.last().date.coerceAtMost(today),
-        selectedDay = selectedChartDay(chartDays, selectedDate, today),
-        recordedDays = recordedDays,
-        totalUsage = totalUsage,
-        averageUsage = averageUsage(recordedDays, totalUsage),
-    )
-}
-
-private fun recordedOn(
-    day: DailyDeviceUsage,
-    today: LocalDate,
-    historyByDate: Map<LocalDate, DailyDeviceUsage>,
-): Boolean {
-    return !day.date.isAfter(today) && historyByDate.containsKey(day.date)
-}
-
-private fun selectedChartDay(
-    chartDays: List<DailyDeviceUsage>,
-    selectedDate: LocalDate,
-    today: LocalDate,
-): DailyDeviceUsage? {
-    return chartDays.firstOrNull { it.date == selectedDate }
-        ?: chartDays.lastOrNull { !it.date.isAfter(today) }
-}
-
-private fun averageUsage(recordedDays: List<DailyDeviceUsage>, totalUsage: Long): Long {
-    if (recordedDays.isEmpty()) return 0L
-    return totalUsage / recordedDays.size
-}
-
 @Composable
 private fun SyncHistoryLoads(
     selectedPeriod: UsagePeriod,
@@ -307,295 +224,6 @@ private fun selectBusiestHour(
     if (dayHoursState.date != periodDate || dayHoursState.hours.isEmpty()) return
     if (selectedHour >= 0) return
     onSelectHour(dayHoursState.hours.maxBy { it.totalUsageMillis }.hour)
-}
-
-@Composable
-private fun HistoryChartCard(
-    historyState: HistoryUiState,
-    selectedPeriod: UsagePeriod,
-    periodDate: LocalDate,
-    chartDays: List<DailyDeviceUsage>,
-    selectedDay: DailyDeviceUsage?,
-    dayHoursState: DayHoursUiState,
-    selectedHour: Int,
-    today: LocalDate,
-    locale: java.util.Locale,
-    onHourSelected: (Int) -> Unit,
-    onDaySelected: (LocalDate) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(chartSurfaceColor())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            text = chartHeading(selectedPeriod),
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        HistoryChartBody(
-            historyState = historyState,
-            selectedPeriod = selectedPeriod,
-            periodDate = periodDate,
-            chartDays = chartDays,
-            selectedDay = selectedDay,
-            dayHoursState = dayHoursState,
-            selectedHour = selectedHour,
-            today = today,
-            locale = locale,
-            onHourSelected = onHourSelected,
-            onDaySelected = onDaySelected,
-        )
-    }
-}
-
-private fun chartHeading(period: UsagePeriod): String = when (period) {
-    UsagePeriod.DAY -> "Usage by hour"
-    UsagePeriod.WEEK -> "Daily screen time"
-    UsagePeriod.MONTH -> "Usage by day"
-}
-
-@Composable
-private fun HistoryChartBody(
-    historyState: HistoryUiState,
-    selectedPeriod: UsagePeriod,
-    periodDate: LocalDate,
-    chartDays: List<DailyDeviceUsage>,
-    selectedDay: DailyDeviceUsage?,
-    dayHoursState: DayHoursUiState,
-    selectedHour: Int,
-    today: LocalDate,
-    locale: java.util.Locale,
-    onHourSelected: (Int) -> Unit,
-    onDaySelected: (LocalDate) -> Unit,
-) {
-    if (historyState.isLoading && historyState.days.isEmpty()) {
-        CenteredProgress(height = 150.dp)
-        return
-    }
-    val error = historyState.error
-    if (error != null) {
-        HistoryError(error)
-        return
-    }
-    if (selectedPeriod == UsagePeriod.DAY) {
-        DayHistoryBody(
-            date = periodDate,
-            hours = dayHoursState.hours,
-            selectedHour = selectedHour,
-            today = today,
-            hoursReady = hoursReady(dayHoursState, periodDate),
-            hoursAvailable = hoursAvailable(dayHoursState, periodDate),
-            selectedHourUsage = dayHoursState.hours.firstOrNull { it.hour == selectedHour },
-            locale = locale,
-            onHourSelected = onHourSelected,
-        )
-    } else {
-        PeriodHistoryBody(
-            chartDays = chartDays,
-            selectedDay = selectedDay,
-            today = today,
-            period = selectedPeriod,
-            locale = locale,
-            onDaySelected = onDaySelected,
-        )
-    }
-}
-
-@Composable
-private fun HistoryError(message: String) {
-    Text(
-        text = "Couldn't load your usage history.\n$message",
-        color = MaterialTheme.colorScheme.error,
-    )
-}
-
-private fun hoursReady(state: DayHoursUiState, periodDate: LocalDate): Boolean {
-    return state.date == periodDate && !state.isLoading
-}
-
-private fun hoursAvailable(state: DayHoursUiState, periodDate: LocalDate): Boolean {
-    return hoursReady(state, periodDate) && state.available
-}
-
-@Composable
-private fun DayHistoryBody(
-    date: LocalDate,
-    hours: List<HourlyDeviceUsage>,
-    selectedHour: Int,
-    today: LocalDate,
-    hoursReady: Boolean,
-    hoursAvailable: Boolean,
-    selectedHourUsage: HourlyDeviceUsage?,
-    locale: java.util.Locale,
-    onHourSelected: (Int) -> Unit,
-) {
-    if (!hoursReady) {
-        CenteredProgress(height = 150.dp)
-        return
-    }
-    if (!hoursAvailable) {
-        Text(
-            text = "Hourly usage isn't available for this day.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        return
-    }
-    HourlyUsageChart(
-        date = date,
-        usageByHour = hours.associate { it.hour to it.totalUsageMillis },
-        selectedHour = selectedHour,
-        today = today,
-        onHourSelected = onHourSelected,
-    )
-    if (selectedHour in 0..23) {
-        HourUsageDetail(
-            hour = selectedHour,
-            usageMillis = selectedHourUsage?.totalUsageMillis,
-            recorded = hourRecorded(date, selectedHour, selectedHourUsage, today),
-            locale = locale,
-        )
-    }
-}
-
-private fun hourRecorded(
-    date: LocalDate,
-    hour: Int,
-    usage: HourlyDeviceUsage?,
-    today: LocalDate,
-): Boolean {
-    return usage != null && !isFutureHour(date, hour, today)
-}
-
-@Composable
-private fun PeriodHistoryBody(
-    chartDays: List<DailyDeviceUsage>,
-    selectedDay: DailyDeviceUsage?,
-    today: LocalDate,
-    period: UsagePeriod,
-    locale: java.util.Locale,
-    onDaySelected: (LocalDate) -> Unit,
-) {
-    HistoryUsageChart(
-        days = chartDays,
-        selectedDate = selectedDay?.date,
-        today = today,
-        period = period,
-        onDaySelected = onDaySelected,
-    )
-    val day = selectedDay ?: return
-    UsageDetailCard(
-        title = day.date.formatWeekdayDate(locale),
-        subtitle = dayDetailSubtitle(day, today),
-        value = dayDetailValue(day),
-    )
-}
-
-private fun dayDetailSubtitle(day: DailyDeviceUsage, today: LocalDate): String = when {
-    !day.recorded -> "No usage data saved"
-    day.date == today -> "Today's screen time"
-    else -> "Screen time"
-}
-
-private fun dayDetailValue(day: DailyDeviceUsage): String {
-    return if (day.recorded) formatDuration(day.totalUsageMillis) else "—"
-}
-
-@Composable
-private fun HistoryMostUsedCard(
-    selectedPeriod: UsagePeriod,
-    periodDate: LocalDate,
-    periodLabel: String,
-    periodAppsState: PeriodAppsUiState,
-    periodStart: LocalDate,
-    periodEnd: LocalDate,
-    locale: java.util.Locale,
-    onAppClick: (String) -> Unit,
-) {
-    val ready = periodAppsState.startDate == periodStart &&
-        periodAppsState.endDate == periodEnd
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(chartSurfaceColor())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = "Most used apps",
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            text = mostUsedSubtitle(selectedPeriod, periodDate, periodLabel, locale),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
-        )
-        MostUsedApps(
-            apps = periodAppsState.apps,
-            isLoading = !ready || periodAppsState.isLoading,
-            emptyText = "No app usage recorded for this period.",
-            onAppClick = { app ->
-                if (app.packageName.isNotBlank()) onAppClick(app.packageName)
-            },
-            itemSpacing = 12.dp,
-            emptyFontSize = 12.sp,
-        )
-    }
-}
-
-private fun mostUsedSubtitle(
-    period: UsagePeriod,
-    periodDate: LocalDate,
-    periodLabel: String,
-    locale: java.util.Locale,
-): String = when (period) {
-    UsagePeriod.DAY -> "Time used on ${periodDate.formatShortDayMonth(locale)}"
-    UsagePeriod.WEEK -> "Time used from $periodLabel"
-    UsagePeriod.MONTH -> "Time used in $periodLabel"
-}
-
-@Composable
-private fun HistoryUsageChart(
-    days: List<DailyDeviceUsage>,
-    selectedDate: LocalDate?,
-    today: LocalDate,
-    period: UsagePeriod,
-    onDaySelected: (LocalDate) -> Unit,
-) {
-    val locale = LocalLocale.current.platformLocale
-    SelectableBarChart(
-        entries = days.map { day ->
-            val selected = day.date == selectedDate
-            BarEntry(
-                id = day.date.toString(),
-                label = when (period) {
-                    UsagePeriod.DAY -> day.date.formatShortDayMonth(locale)
-                    UsagePeriod.WEEK -> day.date.formatWeekdayShort(locale)
-                    UsagePeriod.MONTH -> if (day.date.dayOfMonth % 5 == 0 || selected) {
-                        day.date.dayOfMonth.toString()
-                    } else {
-                        ""
-                    }
-                },
-                value = day.totalUsageMillis.toFloat(),
-                showBar = day.recorded,
-                clickable = !day.date.isAfter(today),
-                contentDescription = "${day.date.formatWeekdayDate(locale)}, ${
-                    if (day.recorded) formatDuration(day.totalUsageMillis) else "No usage data"
-                }",
-            )
-        },
-        selectedId = selectedDate?.toString(),
-        onSelected = { onDaySelected(LocalDate.parse(it)) },
-        style = BarChartStyle.HistoryDays,
-    )
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
