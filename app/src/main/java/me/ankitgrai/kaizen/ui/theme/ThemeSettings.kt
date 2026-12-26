@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.core.content.edit
+import me.ankitgrai.kaizen.widget.WidgetUpdater
 
 enum class ThemeMode(val storageKey: String, val label: String) {
     System("system", "System"),
@@ -16,41 +18,98 @@ enum class ThemeMode(val storageKey: String, val label: String) {
     }
 }
 
+data class ThemeSelection(
+    val themeId: AppThemeId,
+    val mode: ThemeMode,
+    val oled: Boolean,
+)
+
+object ThemeSettingsStore {
+    private var loaded = false
+    private var selection by mutableStateOf(
+        ThemeSelection(
+            themeId = AppThemeId.Material,
+            mode = ThemeMode.System,
+            oled = false,
+        )
+    )
+
+    fun read(context: Context): ThemeSelection {
+        ensureLoaded(context)
+        return selection
+    }
+
+    fun save(context: Context, value: ThemeSelection) {
+        ensureLoaded(context)
+        Snapshot.withMutableSnapshot { selection = value }
+        prefs(context).edit {
+            putString(KEY_THEME, value.themeId.storageKey)
+            putString(KEY_MODE, value.mode.storageKey)
+            putBoolean(KEY_OLED, value.oled)
+        }
+    }
+
+    fun ensureLoaded(context: Context) {
+        if (loaded) return
+        synchronized(this) {
+            if (loaded) return
+            val prefs = prefs(context)
+            val stored = ThemeSelection(
+                themeId = AppThemeId.fromKey(
+                    prefs.getString(KEY_THEME, AppThemeId.Material.storageKey).orEmpty()
+                ),
+                mode = ThemeMode.fromKey(
+                    prefs.getString(KEY_MODE, ThemeMode.System.storageKey).orEmpty()
+                ),
+                oled = prefs.getBoolean(KEY_OLED, false),
+            )
+            Snapshot.withMutableSnapshot { selection = stored }
+            loaded = true
+        }
+    }
+
+    private fun prefs(context: Context) = context.applicationContext
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private const val PREFS_NAME = "kaizen_theme"
+    private const val KEY_THEME = "theme"
+    private const val KEY_MODE = "mode"
+    private const val KEY_OLED = "oled"
+}
+
 class ThemeSettings(context: Context) {
-    private val prefs = context.applicationContext
-        .getSharedPreferences("kaizen_theme", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val initial = ThemeSettingsStore.read(appContext)
 
-    var themeId by mutableStateOf(
-        AppThemeId.fromKey(prefs.getString(KEY_THEME, AppThemeId.Material.storageKey).orEmpty())
-    )
+    var themeId by mutableStateOf(initial.themeId)
         private set
 
-    var mode by mutableStateOf(
-        ThemeMode.fromKey(prefs.getString(KEY_MODE, ThemeMode.System.storageKey).orEmpty())
-    )
+    var mode by mutableStateOf(initial.mode)
         private set
 
-    var oled by mutableStateOf(prefs.getBoolean(KEY_OLED, false))
+    var oled by mutableStateOf(initial.oled)
         private set
 
     fun selectTheme(theme: AppThemeId) {
         themeId = theme
-        prefs.edit { putString(KEY_THEME, theme.storageKey) }
+        save()
     }
 
     fun selectMode(value: ThemeMode) {
         mode = value
-        prefs.edit { putString(KEY_MODE, value.storageKey) }
+        save()
     }
 
     fun selectOled(enabled: Boolean) {
         oled = enabled
-        prefs.edit { putBoolean(KEY_OLED, enabled) }
+        save()
     }
 
-    private companion object {
-        const val KEY_THEME = "theme"
-        const val KEY_MODE = "mode"
-        const val KEY_OLED = "oled"
+    private fun save() {
+        ThemeSettingsStore.save(
+            appContext,
+            ThemeSelection(themeId = themeId, mode = mode, oled = oled),
+        )
+        WidgetUpdater.publishAppearance(appContext)
     }
 }

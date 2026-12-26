@@ -7,15 +7,17 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.clickable
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
@@ -23,12 +25,13 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
+import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
+import androidx.glance.layout.width
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import kotlinx.coroutines.Dispatchers
@@ -39,28 +42,39 @@ import me.ankitgrai.kaizen.R
 import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
 import me.ankitgrai.kaizen.settings.formatScreenTimeTarget
+import me.ankitgrai.kaizen.ui.theme.ThemeSettingsStore
 
 class ScreenTimeWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Single
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         WidgetSettings.ensureLoaded(context)
+        ThemeSettingsStore.ensureLoaded(context)
         val snapshot = withContext(Dispatchers.IO) { loadSnapshot(context) }
-        val ring = if (snapshot.hasAccess) {
-            usageRingBitmap(snapshot.progress)
-        } else {
-            null
-        }
         val openApp = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
+        val grantAccess = context.getString(R.string.widget_grant_access)
+        val openAppLabel = context.getString(R.string.widget_open_app)
         provideContent {
+            val selection = ThemeSettingsStore.read(context)
+            val theme = remember(selection, context.resources.configuration.uiMode) {
+                widgetTheme(context, selection)
+            }
+            val ring = if (snapshot.hasAccess) {
+                remember(snapshot.progress, theme.accent) {
+                    usageRingBitmap(snapshot.progress, theme.accent)
+                }
+            } else {
+                null
+            }
             ScreenTimeWidgetContent(
                 snapshot = snapshot,
                 ring = ring,
-                grantAccess = context.getString(R.string.widget_grant_access),
-                openAppLabel = context.getString(R.string.widget_open_app),
+                grantAccess = grantAccess,
+                openAppLabel = openAppLabel,
                 openApp = openApp,
+                theme = theme,
             )
         }
     }
@@ -99,67 +113,127 @@ private fun ScreenTimeWidgetContent(
     grantAccess: String,
     openAppLabel: String,
     openApp: Intent,
+    theme: WidgetTheme,
 ) {
-    Box(modifier = GlanceModifier.widgetBackground(widgetOpacity())) {
-        ScreenTimeWidgetBody(
-            snapshot = snapshot,
-            ring = ring,
-            grantAccess = grantAccess,
-            openAppLabel = openAppLabel,
-            openApp = openApp,
-        )
+    val size = LocalSize.current
+    val wide = size.width >= 220.dp && size.width > size.height
+    val compact = !wide && (size.width < 150.dp || size.height < 150.dp)
+    val padding = if (compact) 8.dp else 12.dp
+    val ringSize = when {
+        wide -> 72.dp
+        compact -> 44.dp
+        else -> 64.dp
     }
-}
-
-@Composable
-private fun ScreenTimeWidgetBody(
-    snapshot: WidgetSnapshot,
-    ring: Bitmap?,
-    grantAccess: String,
-    openAppLabel: String,
-    openApp: Intent,
-) {
-    Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .clickable(actionStartActivity(openApp))
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (!snapshot.hasAccess) {
-            Text(
-                text = grantAccess,
-                style = messageStyle.copy(textAlign = TextAlign.Center)
-            )
-            Spacer(modifier = GlanceModifier.height(4.dp))
-            Text(
-                text = openAppLabel,
-                style = labelStyle.copy(textAlign = TextAlign.Center)
-            )
-        } else {
-            if (ring != null) {
-                Image(
-                    provider = ImageProvider(ring),
-                    contentDescription = null,
-                    modifier = GlanceModifier.size(64.dp),
-                    contentScale = ContentScale.Fit
-                )
-                Spacer(modifier = GlanceModifier.height(6.dp))
+    val titleSize = when {
+        compact -> 18.sp
+        wide -> 24.sp
+        else -> 22.sp
+    }
+    val labelSize = if (compact) 11.sp else 13.sp
+    Box(modifier = GlanceModifier.widgetBackground(widgetOpacity(), theme)) {
+        if (wide) {
+            Row(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .clickable(actionStartActivity(openApp))
+                    .padding(padding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (ring != null) {
+                    Image(
+                        provider = ImageProvider(ring),
+                        contentDescription = null,
+                        modifier = GlanceModifier.size(ringSize),
+                        contentScale = androidx.glance.layout.ContentScale.Fit,
+                    )
+                    Spacer(modifier = GlanceModifier.width(12.dp))
+                }
+                Column(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    ScreenTimeWidgetText(
+                        snapshot = snapshot,
+                        grantAccess = grantAccess,
+                        openAppLabel = openAppLabel,
+                        theme = theme,
+                        titleSize = titleSize,
+                        labelSize = labelSize,
+                    )
+                }
             }
-            Text(
-                text = formatDuration(snapshot.totalMillis),
-                style = titleStyle
-            )
-            Text(
-                text = "of ${formatScreenTimeTarget((snapshot.targetMillis / 60_000L).toInt())}",
-                style = labelStyle
-            )
+        } else {
+            Column(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .clickable(actionStartActivity(openApp))
+                    .padding(padding),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (ring != null) {
+                    Image(
+                        provider = ImageProvider(ring),
+                        contentDescription = null,
+                        modifier = GlanceModifier.size(ringSize),
+                        contentScale = androidx.glance.layout.ContentScale.Fit,
+                    )
+                    Spacer(modifier = GlanceModifier.height(6.dp))
+                }
+                ScreenTimeWidgetText(
+                    snapshot = snapshot,
+                    grantAccess = grantAccess,
+                    openAppLabel = openAppLabel,
+                    theme = theme,
+                    titleSize = titleSize,
+                    labelSize = labelSize,
+                )
+            }
         }
     }
 }
 
-private fun usageRingBitmap(progress: Float, sizePx: Int = 192): Bitmap {
+@Composable
+private fun ScreenTimeWidgetText(
+    snapshot: WidgetSnapshot,
+    grantAccess: String,
+    openAppLabel: String,
+    theme: WidgetTheme,
+    titleSize: androidx.compose.ui.unit.TextUnit,
+    labelSize: androidx.compose.ui.unit.TextUnit,
+) {
+    if (!snapshot.hasAccess) {
+        Text(
+            text = grantAccess,
+            style = widgetTitleStyle(
+                fontSize = titleSize,
+                color = theme.content,
+                align = TextAlign.Center,
+            ),
+        )
+        Spacer(modifier = GlanceModifier.height(4.dp))
+        Text(
+            text = openAppLabel,
+            style = widgetLabelStyle(
+                color = theme.muted,
+                align = TextAlign.Center,
+                fontSize = labelSize,
+            ),
+        )
+    } else {
+        Text(
+            text = formatDuration(snapshot.totalMillis),
+            style = widgetTitleStyle(fontSize = titleSize, color = theme.content),
+        )
+        Text(
+            text = "of ${formatScreenTimeTarget((snapshot.targetMillis / 60_000L).toInt())}",
+            style = widgetLabelStyle(color = theme.muted, fontSize = labelSize),
+        )
+    }
+}
+
+private fun usageRingBitmap(progress: Float, accent: Color, sizePx: Int = 192): Bitmap {
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val stroke = sizePx * 0.12f
@@ -168,7 +242,7 @@ private fun usageRingBitmap(progress: Float, sizePx: Int = 192): Bitmap {
     val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = stroke
-        color = RING_COLOR.copy(alpha = 0.22f).toArgb()
+        color = accent.copy(alpha = 0.22f).toArgb()
         strokeCap = Paint.Cap.ROUND
     }
     canvas.drawArc(oval, 0f, 360f, false, track)
@@ -177,7 +251,7 @@ private fun usageRingBitmap(progress: Float, sizePx: Int = 192): Bitmap {
     val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = stroke
-        color = RING_COLOR.toArgb()
+        color = accent.toArgb()
         strokeCap = if (sweep >= 359f) Paint.Cap.BUTT else Paint.Cap.ROUND
     }
     if (sweep >= 359f) {
@@ -187,8 +261,3 @@ private fun usageRingBitmap(progress: Float, sizePx: Int = 192): Bitmap {
     }
     return bitmap
 }
-
-private val RING_COLOR = Color(0xFFB39DFF)
-private val titleStyle = widgetTitleStyle(22.sp)
-private val labelStyle = widgetLabelStyle()
-private val messageStyle = widgetTitleStyle(16.sp, TextAlign.Center)

@@ -2,7 +2,6 @@ package me.ankitgrai.kaizen.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,12 +45,6 @@ import me.ankitgrai.kaizen.ui.theme.AppThemeId
 import me.ankitgrai.kaizen.ui.theme.ThemeMode
 import me.ankitgrai.kaizen.widget.WidgetSettings
 import me.ankitgrai.kaizen.widget.widgetCornerRadius
-import me.ankitgrai.kaizen.widget.widgetDayBackground
-import me.ankitgrai.kaizen.widget.widgetDayContent
-import me.ankitgrai.kaizen.widget.widgetDayMuted
-import me.ankitgrai.kaizen.widget.widgetNightBackground
-import me.ankitgrai.kaizen.widget.widgetNightContent
-import me.ankitgrai.kaizen.widget.widgetNightMuted
 
 @Composable
 internal fun ScreenTimeTargetRow(
@@ -126,10 +119,10 @@ internal fun WidgetOpacityRow(
 
 @Composable
 private fun WidgetOpacityPreview(percent: Int) {
-    val night = isSystemInDarkTheme()
-    val background = if (night) widgetNightBackground else widgetDayBackground
-    val content = if (night) widgetNightContent else widgetDayContent
-    val muted = if (night) widgetNightMuted else widgetDayMuted
+    val scheme = MaterialTheme.colorScheme
+    val background = scheme.background
+    val content = scheme.onSurface
+    val muted = scheme.onSurfaceVariant
     Box(
         modifier = Modifier
             .fillMaxWidth()
