@@ -192,6 +192,7 @@ class UsageViewModel(
                 _appHoursState.value = AppHoursUiState(
                     packageName = packageName,
                     date = date,
+                    error = "Couldn't load hourly usage. Try again.",
                 )
             }
         }
@@ -212,7 +213,11 @@ class UsageViewModel(
                 )
             } catch (_: Exception) {
                 if (load != dayHoursLoad) return@launch
-                _dayHoursState.value = DayHoursUiState(date = date, isLoading = false)
+                _dayHoursState.value = DayHoursUiState(
+                    date = date,
+                    isLoading = false,
+                    error = "Couldn't load hourly usage. Try again.",
+                )
             }
         }
     }
@@ -220,14 +225,21 @@ class UsageViewModel(
     fun loadMostUsed(date: LocalDate, limit: Int = 5) {
         val load = ++dayAppsLoad
         viewModelScope.launch {
-            _dayAppsState.value = _dayAppsState.value.copy(date = date, isLoading = true)
+            _dayAppsState.value = _dayAppsState.value.copy(
+                date = date,
+                isLoading = true,
+                error = null,
+            )
             try {
                 val apps = topApps(date, date, limit)
                 if (load != dayAppsLoad) return@launch
                 _dayAppsState.value = DayAppsUiState(date = date, apps = apps)
             } catch (_: Exception) {
                 if (load != dayAppsLoad) return@launch
-                _dayAppsState.value = DayAppsUiState(date = date)
+                _dayAppsState.value = DayAppsUiState(
+                    date = date,
+                    error = "Couldn't load app usage. Try again.",
+                )
             }
         }
     }
@@ -257,6 +269,7 @@ class UsageViewModel(
                 _periodAppsState.value = PeriodAppsUiState(
                     startDate = startDate,
                     endDate = endDate,
+                    error = "Couldn't load app usage. Try again.",
                 )
             }
         }
@@ -270,10 +283,10 @@ class UsageViewModel(
                 val history = repository.getAppUsageHistory(packageName)
                 if (load != appDetailsLoad) return@launch
                 _appDetailsState.value = AppDetailsUiState(history = history)
-            } catch (exception: Exception) {
+            } catch (_: Exception) {
                 if (load != appDetailsLoad) return@launch
                 _appDetailsState.value = AppDetailsUiState(
-                    error = exception.message ?: "Unable to load app usage history.",
+                    error = "Couldn't load app usage history. Try again.",
                 )
             }
         }
@@ -353,11 +366,11 @@ class UsageViewModel(
                 totalUsageMillis = screenTime,
                 yesterdayUsageMillis = yesterdayUsage,
             )
-        } catch (exception: Exception) {
+        } catch (_: Exception) {
             if (load == todayLoad) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = exception.message ?: "Unable to load usage data.",
+                    error = "Couldn't load usage data. Try again.",
                 )
             }
         }
@@ -376,11 +389,11 @@ class UsageViewModel(
                 isLoading = false,
                 days = days,
             )
-        } catch (exception: Exception) {
+        } catch (_: Exception) {
             if (load == historyLoad) {
                 _historyState.value = _historyState.value.copy(
                     isLoading = false,
-                    error = exception.message ?: "Unable to load usage history.",
+                    error = "Couldn't read usage history. Try again.",
                 )
             }
         }

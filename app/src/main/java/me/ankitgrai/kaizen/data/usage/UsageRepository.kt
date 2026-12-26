@@ -166,6 +166,11 @@ class UsageRepository internal constructor(
         return packageName == home
     }
 
+    private fun hiddenLauncherPackages(): Set<String> {
+        val home = homePackage ?: resolveHomePackage().also { homePackage = it }
+        return if (home == null) KNOWN_LAUNCHERS else KNOWN_LAUNCHERS + home
+    }
+
     private fun resolveHomePackage(): String? {
         return try {
             val intent = Intent(Intent.ACTION_MAIN).apply {
@@ -208,13 +213,27 @@ class UsageRepository internal constructor(
                 if (!dataSource.hasUsageAccess()) {
                     return@withLock cachedToday
                 }
-                val observed = dataSource.observeRecentUsage(days = 14)
+                val observed = dataSource.observeRecentUsage(
+                    days = 14,
+                    excludedPackages = hiddenLauncherPackages(),
+                )
                 if (observed.earliestObserved == null) {
                     return@withLock cachedToday
                 }
                 val today = LocalDate.now()
+                val observedStart = observed.deviceTotals.keys.minOrNull()?.toString()
+                    ?: today.toString()
+                val storedDays = historyDao
+                    .deviceUsageBetween(observedStart, today.toString())
+                    .associate { it.date to it.totalUsageMillis }
+                // A backup can supply history that this device's event log never saw.
+                // Never let an empty observed day erase a stored day with real usage.
+                // Also keep a stored day over an implausible near-full-day observed span.
+                val preservedDates = preservedObservedDates(observed.deviceTotals, storedDays)
+                val deviceDays = observed.deviceTotals
+                    .filterKeys { it !in preservedDates }
                 historyDao.upsertDeviceDays(
-                    observed.deviceTotals.map { (date, millis) ->
+                    deviceDays.map { (date, millis) ->
                         DailyDeviceUsageEntity(
                             date = date.toString(),
                             totalUsageMillis = millis
@@ -222,38 +241,46 @@ class UsageRepository internal constructor(
                     }
                 )
                 historyDao.upsertAppDays(
-                    observed.appTotals.map { day ->
-                        DailyAppUsageEntity(
-                            date = day.date.toString(),
-                            packageName = day.packageName,
-                            totalUsageMillis = day.totalUsageMillis
-                        )
-                    }
+                    observed.appTotals
+                        .filter { it.date !in preservedDates }
+                        .map { day ->
+                            DailyAppUsageEntity(
+                                date = day.date.toString(),
+                                packageName = day.packageName,
+                                totalUsageMillis = day.totalUsageMillis
+                            )
+                        }
                 )
                 historyDao.upsertDeviceHours(
-                    observed.hourTotals.map { hour ->
-                        HourlyDeviceUsageEntity(
-                            date = hour.date.toString(),
-                            hour = hour.hour,
-                            totalUsageMillis = hour.totalUsageMillis
-                        )
-                    }
+                    observed.hourTotals
+                        .filter { it.date !in preservedDates }
+                        .map { hour ->
+                            HourlyDeviceUsageEntity(
+                                date = hour.date.toString(),
+                                hour = hour.hour,
+                                totalUsageMillis = hour.totalUsageMillis
+                            )
+                        }
                 )
                 val earliest = observed.earliestObserved
                 if (earliest != null) {
-                    historyDao.deleteAppHoursBetween(earliest.toString(), today.toString())
+                    deviceDays.keys.forEach { date ->
+                        historyDao.deleteAppHoursOnDate(date.toString())
+                    }
                     historyDao.upsertAppHours(
-                        observed.appHourTotals.map { hour ->
-                            HourlyAppUsageEntity(
-                                date = hour.date.toString(),
-                                hour = hour.hour,
-                                packageName = hour.packageName,
-                                totalUsageMillis = hour.totalUsageMillis,
-                            )
-                        }
+                        observed.appHourTotals
+                            .filter { it.date !in preservedDates }
+                            .map { hour ->
+                                HourlyAppUsageEntity(
+                                    date = hour.date.toString(),
+                                    hour = hour.hour,
+                                    packageName = hour.packageName,
+                                    totalUsageMillis = hour.totalUsageMillis,
+                                )
+                            }
                     )
                     historyDao.upsertAppHourCoverage(
-                        observed.deviceTotals.keys.map { date ->
+                        deviceDays.keys.map { date ->
                             HourlyAppCoverageEntity(date.toString())
                         }
                     )
@@ -263,7 +290,6 @@ class UsageRepository internal constructor(
                     .filter {
                         it.date == today &&
                             it.totalUsageMillis > 0L &&
-                            it.packageName != appContext.packageName &&
                             !isHiddenLauncher(it.packageName)
                     }
                     .map {
@@ -297,3 +323,22 @@ class UsageRepository internal constructor(
         )
     }
 }
+
+internal const val PLAUSIBILITY_DAY_CAP_MILLIS = 23L * 60 * 60 * 1000
+
+/**
+ * Observed days that should not replace stored or imported history:
+ * - an empty observed day where we already have real usage for that date;
+ * - an implausible near-full-day observed span when the stored day is not larger.
+ */
+internal fun preservedObservedDates(
+    observed: Map<LocalDate, Long>,
+    stored: Map<String, Long>,
+    capMillis: Long = PLAUSIBILITY_DAY_CAP_MILLIS,
+): Set<LocalDate> = observed
+    .filter { (date, millis) ->
+        val storedMillis = stored[date.toString()] ?: 0L
+        (millis == 0L && storedMillis > 0L) ||
+            (millis >= capMillis && (storedMillis == 0L || storedMillis < millis))
+    }
+    .keys

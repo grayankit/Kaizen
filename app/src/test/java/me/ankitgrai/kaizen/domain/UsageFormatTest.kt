@@ -29,6 +29,14 @@ class UsageFormatTest {
     }
 
     @Test
+    fun formatUsageDurationMarksPositiveSubMinuteUsage() {
+        assertEquals("0m", formatUsageDuration(0L))
+        assertEquals("<1m", formatUsageDuration(1L))
+        assertEquals("<1m", formatUsageDuration(59_999L))
+        assertEquals("1m", formatUsageDuration(60_000L))
+    }
+
+    @Test
     fun categorizeAppUsesKeywordOrder() {
         assertEquals("Social", categorizeApp("com.instagram.android", "Instagram"))
         assertEquals("Video", categorizeApp("com.google.android.youtube", "YouTube"))

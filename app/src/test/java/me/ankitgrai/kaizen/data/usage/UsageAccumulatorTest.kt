@@ -18,12 +18,14 @@ class UsageAccumulatorTest {
         windowStart: LocalDate = day,
         today: LocalDate = day,
         now: Long = startOf(day) + 60_000L,
+        excludedPackages: Set<String> = emptySet(),
     ) = UsageSliceAccumulator(
         zone = zone,
         windowStart = windowStart,
         today = today,
         windowStartMillis = startOf(windowStart),
         now = now,
+        excludedPackages = excludedPackages,
     )
 
     @Test
@@ -112,6 +114,28 @@ class UsageAccumulatorTest {
             observed.appTotals,
         )
         assertTrue(observed.appTotals.none { it.packageName == "com.android.systemui" })
+    }
+
+    @Test
+    fun excludesConfiguredPackagesFromTotals() {
+        val base = startOf(day)
+        val acc = accumulator(
+            now = base + 20_000L,
+            excludedPackages = setOf("com.example.launcher"),
+        )
+        acc.onEvent(base + 1_000L, UsageEventType.SCREEN_INTERACTIVE, "")
+        acc.onEvent(base + 2_000L, UsageEventType.ACTIVITY_RESUMED, "com.example.launcher")
+        acc.onEvent(base + 8_000L, UsageEventType.ACTIVITY_PAUSED, "com.example.launcher")
+        acc.onEvent(base + 9_000L, UsageEventType.ACTIVITY_RESUMED, "com.example.app")
+        acc.onEvent(base + 15_000L, UsageEventType.ACTIVITY_PAUSED, "com.example.app")
+        acc.finish()
+
+        val observed = acc.toObservedUsage()
+        assertEquals(6_000L, observed.deviceTotals[day])
+        assertEquals(
+            listOf(AppDayUsage(day, "com.example.app", 6_000L)),
+            observed.appTotals,
+        )
     }
 
     @Test

@@ -46,7 +46,10 @@ class UsageStateDataSource (
      * Screen-on time for the days Android's event log still contains.
      * A quiet observed day is a real zero. A day with no events is omitted.
      */
-    fun observeRecentUsage(days: Int = 14): ObservedUsage {
+    fun observeRecentUsage(
+        days: Int = 14,
+        excludedPackages: Set<String> = emptySet(),
+    ): ObservedUsage {
         require(days > 0) { "Days must be greater than zero." }
 
         val zone = ZoneId.systemDefault()
@@ -59,7 +62,14 @@ class UsageStateDataSource (
             now
         ) ?: return emptyObservedUsage()
 
-        val slices = UsageSliceAccumulator(zone, windowStart, today, windowStartMillis, now)
+        val slices = UsageSliceAccumulator(
+            zone = zone,
+            windowStart = windowStart,
+            today = today,
+            windowStartMillis = windowStartMillis,
+            now = now,
+            excludedPackages = excludedPackages,
+        )
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
@@ -96,6 +106,7 @@ internal class UsageSliceAccumulator(
     private val today: LocalDate,
     private val windowStartMillis: Long,
     private val now: Long,
+    private val excludedPackages: Set<String> = emptySet(),
 ) {
     private var screenOn = false
     private var resumedPackage: String? = null
@@ -203,7 +214,7 @@ internal class UsageSliceAccumulator(
     private fun countsAsScreenTime(date: LocalDate, pkg: String, slice: Long): Boolean {
         if (slice <= 0) return false
         if (date.isBefore(windowStart) || date.isAfter(today)) return false
-        return pkg !in NON_SCREEN_TIME
+        return pkg !in NON_SCREEN_TIME && pkg !in excludedPackages
     }
 
     private fun deviceTotals(earliest: LocalDate): Map<LocalDate, Long> {

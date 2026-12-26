@@ -40,6 +40,13 @@ object ReelSetup {
         }
     }
 
+    fun openAppInfoSettings(context: Context) {
+        val uri = Uri.fromParts("package", context.packageName, null)
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply { data = uri },
+        )
+    }
+
     fun openBatterySettings(context: Context) {
         val uri = Uri.fromParts("package", context.packageName, null)
         val detail = Intent(POWER_USAGE_DETAIL).apply { data = uri }

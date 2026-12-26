@@ -5,6 +5,7 @@ import me.ankitgrai.kaizen.data.usage.AppUsageInfo
 import me.ankitgrai.kaizen.data.usage.InstalledAppInfo
 import me.ankitgrai.kaizen.domain.categorizeApp
 import me.ankitgrai.kaizen.domain.formatDuration
+import me.ankitgrai.kaizen.domain.formatUsageDuration
 import me.ankitgrai.kaizen.domain.initials
 import me.ankitgrai.kaizen.ui.components.AppUsage
 
@@ -31,7 +32,7 @@ fun AppUsageInfo.toAppUsage(
     return AppUsage(
         name = appName,
         category = categoryOverride ?: categorizeApp(packageName, appName),
-        duration = formatDuration(totalTimeInForeground),
+        duration = formatUsageDuration(totalTimeInForeground),
         initials = initials(appName),
         color = appFallbackColor(packageName),
         usageProgress = progress.coerceIn(0f, 1f),

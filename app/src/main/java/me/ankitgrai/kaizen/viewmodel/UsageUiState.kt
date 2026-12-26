@@ -27,6 +27,7 @@ data class DayAppsUiState(
     val date: LocalDate? = null,
     val isLoading: Boolean = false,
     val apps: List<AppUsage> = emptyList(),
+    val error: String? = null,
 )
 
 data class PeriodAppsUiState(
@@ -34,6 +35,7 @@ data class PeriodAppsUiState(
     val endDate: LocalDate? = null,
     val isLoading: Boolean = false,
     val apps: List<AppUsage> = emptyList(),
+    val error: String? = null,
 )
 
 data class HistoryUiState(
@@ -48,6 +50,7 @@ data class AppHoursUiState(
     val isLoading: Boolean = false,
     val hours: List<HourlyAppUsage> = emptyList(),
     val available: Boolean = false,
+    val error: String? = null,
 )
 
 data class DayHoursUiState(
@@ -55,4 +58,5 @@ data class DayHoursUiState(
     val isLoading: Boolean = false,
     val hours: List<HourlyDeviceUsage> = emptyList(),
     val available: Boolean = false,
+    val error: String? = null,
 )

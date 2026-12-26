@@ -91,6 +91,14 @@ interface UsageHistoryDao {
     )
     suspend fun deleteAppHoursBetween(start: String, end: String)
 
+    @Query(
+        """
+        DELETE FROM hourly_app_usage
+        WHERE date = :date
+        """
+    )
+    suspend fun deleteAppHoursOnDate(date: String)
+
     @Upsert
     suspend fun upsertAppHours(hours: List<HourlyAppUsageEntity>)
 

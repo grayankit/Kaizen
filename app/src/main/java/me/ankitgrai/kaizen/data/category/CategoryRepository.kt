@@ -10,6 +10,8 @@ import me.ankitgrai.kaizen.data.local.KaizenDatabase
 import me.ankitgrai.kaizen.domain.AppCategory
 import me.ankitgrai.kaizen.domain.categorizeApp
 
+const val MAX_CATEGORY_NAME_LENGTH = 24
+
 class CategoryRepository(
     private val categoryDao: CategoryDao,
 ) {
@@ -45,6 +47,11 @@ class CategoryRepository(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) {
             return Result.failure(IllegalArgumentException("Category name cannot be empty"))
+        }
+        if (trimmed.length > MAX_CATEGORY_NAME_LENGTH) {
+            return Result.failure(
+                IllegalArgumentException("Use $MAX_CATEGORY_NAME_LENGTH characters or fewer")
+            )
         }
         if (trimmed.equals(AppCategory.All.label, ignoreCase = true)) {
             return Result.failure(IllegalArgumentException("'All' is a reserved category name"))

@@ -13,3 +13,7 @@ fun formatDuration(
         "${minutes}m"
     }
 }
+
+/** Positive durations under one minute display as "<1m" instead of "0m". */
+fun formatUsageDuration(milliseconds: Long): String =
+    if (milliseconds in 1 until 60_000L) "<1m" else formatDuration(milliseconds)
