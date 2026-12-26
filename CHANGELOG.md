@@ -2,6 +2,23 @@
 
 All notable changes to Kaizen are documented here. Each GitHub release uses the section for its tag as the release notes.
 
+## [0.4.0] - 2026-12-27
+
+### Added
+- Motion pass with a usage ring and count-up on Overview, eased chip/theme/navigation feedback, Reel counting crossfade, subtle list entrances, and a reduced-motion splash path.
+- Usage access prompts and clear error states with Retry across screens, plus Undo for category assignments, resets, and create-and-assign flows.
+- Category management improvements: search, an "Edited only" filter, and a 24-character name limit with validation.
+
+### Changed
+- Filters, selected periods, and the Overview day now persist across navigation.
+- Unified search fields, added selected-state accessibility semantics, restored 48dp touch targets, and improved large-text navigation and gesture-nav insets.
+- Refined light, dark, and OLED surface contrast, theme-aware widget previews, and shared motion timings.
+
+### Fixed
+- Preserved stored usage history when observed data is empty or implausible, and included Kaizen in displayed totals.
+- Refreshed Reel history on resume, gated App details behind usage access, cleared validation errors while typing, and suppressed zero-value chart bars.
+- Added friendly load errors, sub-minute duration formatting, and widget/theme preview consistency.
+
 ## [0.3.3] - 2026-12-26
 
 ### Added
