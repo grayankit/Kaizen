@@ -1,6 +1,8 @@
 package me.ankitgrai.kaizen.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -66,6 +68,7 @@ import me.ankitgrai.kaizen.ui.design.SelectableChip
 import me.ankitgrai.kaizen.ui.design.UsageAccessPrompt
 import me.ankitgrai.kaizen.ui.design.tabScreenPadding
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
+import me.ankitgrai.kaizen.ui.theme.MotionTokens
 import me.ankitgrai.kaizen.viewmodel.UsageViewModel
 
 private val SORT_OPTIONS = listOf(
@@ -321,8 +324,16 @@ fun AppsScreen(
                 }
                 AnimatedVisibility(
                     visible = selectedCategory != "All",
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
+                    enter = fadeIn(
+                        tween(MotionTokens.StandardMs, easing = FastOutSlowInEasing),
+                    ) + expandVertically(
+                        tween(MotionTokens.StandardMs, easing = FastOutSlowInEasing),
+                    ),
+                    exit = fadeOut(
+                        tween(MotionTokens.QuickMs, easing = FastOutSlowInEasing),
+                    ) + shrinkVertically(
+                        tween(MotionTokens.QuickMs, easing = FastOutSlowInEasing),
+                    )
                 ) {
                     CategoryUsageSummary(
                         category = selectedCategory,

@@ -1,5 +1,6 @@
 package me.ankitgrai.kaizen.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
+import me.ankitgrai.kaizen.ui.theme.MotionTokens
 import me.ankitgrai.kaizen.ui.theme.chartSelectedColor
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 
@@ -212,7 +214,11 @@ private fun NavigationItem(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val contentColor = if (selected) scheme.onPrimary else scheme.onSurfaceVariant
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+        animationSpec = tween(MotionTokens.QuickMs, easing = FastOutSlowInEasing),
+        label = "navItemColor",
+    )
     Column(
         modifier = Modifier
             .width(width)

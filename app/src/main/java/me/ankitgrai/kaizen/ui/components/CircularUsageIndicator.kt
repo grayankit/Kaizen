@@ -1,5 +1,8 @@
 package me.ankitgrai.kaizen.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -22,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
+import me.ankitgrai.kaizen.ui.theme.MotionTokens
 import me.ankitgrai.kaizen.ui.theme.ringProgressColor
 import me.ankitgrai.kaizen.ui.theme.ringTrackColor
 
@@ -37,7 +42,14 @@ fun CircularUsageIndicator(
     val scheme = MaterialTheme.colorScheme
     val fraction = progress.coerceIn(0f, 1f)
     val overTarget = progress > 1f
-    val progressColor = ringProgressColor(scheme, overTarget)
+    val progressColor by animateColorAsState(
+        targetValue = ringProgressColor(scheme, overTarget),
+        animationSpec = tween(
+            durationMillis = MotionTokens.QuickMs,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "ringProgressColor",
+    )
     val trackColor = ringTrackColor(scheme)
     val semanticsModifier = if (contentDescription != null) {
         Modifier.clearAndSetSemantics {

@@ -1,7 +1,12 @@
 package me.ankitgrai.kaizen.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.ankitgrai.kaizen.data.reel.AppReelCount
 import me.ankitgrai.kaizen.ui.mapping.appFallbackColor
+import me.ankitgrai.kaizen.ui.theme.MotionTokens
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 
 @Composable
@@ -44,7 +50,10 @@ fun ReelCountCard(
     val total = apps.sumOf { it.count }
     val animatedCount by animateIntAsState(
         targetValue = total,
-        animationSpec = tween(durationMillis = 600),
+        animationSpec = tween(
+            durationMillis = MotionTokens.CountMs,
+            easing = FastOutSlowInEasing,
+        ),
         label = "reelCount",
     )
 
@@ -68,45 +77,56 @@ fun ReelCountCard(
                 )
             }
 
-            if (!countingEnabled) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "Counting is off",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Enable the accessibility service to count reel swipes on this device.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = onSetupReels) {
-                    Text("Set up reel counting")
-                }
-            } else {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "$animatedCount",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    letterSpacing = (-1).sp,
-                )
+            AnimatedContent(
+                targetState = countingEnabled,
+                transitionSpec = {
+                    fadeIn(tween(MotionTokens.StandardMs, easing = FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween(MotionTokens.QuickMs, easing = FastOutSlowInEasing))
+                },
+                label = "reelCountingState",
+            ) { enabled ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (!enabled) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Counting is off",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Enable the accessibility service to count reel swipes on this device.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(onClick = onSetupReels) {
+                            Text("Set up reel counting")
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "$animatedCount",
+                            style = MaterialTheme.typography.displaySmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            letterSpacing = (-1).sp,
+                        )
 
-                if (apps.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    ReelAppCountList(apps = apps)
-                }
+                        if (apps.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            ReelAppCountList(apps = apps)
+                        }
 
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
-                ) {
-                    TextButton(onClick = onSeeHistory) {
-                        Text("See history")
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+                        ) {
+                            TextButton(onClick = onSeeHistory) {
+                                Text("See history")
+                            }
+                        }
                     }
                 }
             }
@@ -144,7 +164,10 @@ private fun ReelAppCountRow(
 ) {
     val animatedCount by animateIntAsState(
         targetValue = app.count,
-        animationSpec = tween(durationMillis = 600),
+        animationSpec = tween(
+            durationMillis = MotionTokens.CountMs,
+            easing = FastOutSlowInEasing,
+        ),
         label = "reelCount-${app.packageName}",
     )
     Row(

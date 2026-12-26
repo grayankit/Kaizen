@@ -1,6 +1,9 @@
 package me.ankitgrai.kaizen.ui.settings
 
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +44,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
@@ -53,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.ankitgrai.kaizen.ui.theme.AppThemeId
+import me.ankitgrai.kaizen.ui.theme.MotionTokens
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -155,17 +160,33 @@ private fun ThemeCell(
 ) {
     val scheme = MaterialTheme.colorScheme
     val accent = preview.primary
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            accent.copy(alpha = 0.12f)
+        } else {
+            scheme.surfaceContainerHighest.copy(alpha = 0.5f)
+        },
+        animationSpec = tween(MotionTokens.QuickMs, easing = FastOutSlowInEasing),
+        label = "themeCellContainer",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) accent else scheme.onSurface.copy(alpha = 0.1f),
+        animationSpec = tween(MotionTokens.QuickMs, easing = FastOutSlowInEasing),
+        label = "themeCellBorder",
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (selected) accent else scheme.onSurface,
+        animationSpec = tween(MotionTokens.QuickMs, easing = FastOutSlowInEasing),
+        label = "themeCellLabel",
+    )
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(
-                if (selected) accent.copy(alpha = 0.12f)
-                else scheme.surfaceContainerHighest.copy(alpha = 0.5f),
-            )
+            .background(containerColor)
             .border(
                 width = 1.dp,
-                color = if (selected) accent else scheme.onSurface.copy(alpha = 0.1f),
+                color = borderColor,
                 shape = RoundedCornerShape(12.dp),
             )
             .selectable(
@@ -200,7 +221,7 @@ private fun ThemeCell(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (selected) accent else scheme.onSurface,
+                color = labelColor,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

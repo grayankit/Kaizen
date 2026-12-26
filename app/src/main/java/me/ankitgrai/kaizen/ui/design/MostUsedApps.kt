@@ -1,6 +1,7 @@
 package me.ankitgrai.kaizen.ui.design
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.ankitgrai.kaizen.ui.components.AppUsage
 import me.ankitgrai.kaizen.ui.components.AppUsageRow
+import me.ankitgrai.kaizen.ui.theme.MotionTokens
 
 @Composable
 fun MostUsedApps(
@@ -54,7 +56,10 @@ fun MostUsedApps(
 
         animate -> AnimatedContent(
             targetState = apps,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
+            transitionSpec = {
+                fadeIn(tween(MotionTokens.StandardMs, easing = FastOutSlowInEasing)) togetherWith
+                    fadeOut(tween(MotionTokens.QuickMs, easing = FastOutSlowInEasing))
+            },
             label = "mostUsedApps",
         ) { shown ->
             AppList(shown, onAppClick, itemSpacing)

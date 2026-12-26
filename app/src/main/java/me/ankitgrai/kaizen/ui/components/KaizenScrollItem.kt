@@ -1,17 +1,19 @@
 package me.ankitgrai.kaizen.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseInOut
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import me.ankitgrai.kaizen.ui.theme.MotionTokens
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun KaizenScrollItem(
     index: Int,
@@ -19,30 +21,26 @@ fun KaizenScrollItem(
     content: @Composable () -> Unit
 ) {
     val progress = remember { Animatable(0f) }
+    val offsetPx = with(LocalDensity.current) { 8.dp.toPx() }
     LaunchedEffect(Unit) {
         progress.animateTo(
             targetValue = 1f,
             animationSpec = tween(
-                durationMillis = SCALE_MILLIS,
-                easing = LinearEasing
-            )
+                durationMillis = MotionTokens.StandardMs,
+                easing = FastOutSlowInEasing,
+            ),
         )
     }
     Box(
         modifier = modifier.graphicsLayer {
-            val slide = EaseInOut.transform(
-                (progress.value / (SLIDE_MILLIS.toFloat() / SCALE_MILLIS)).coerceIn(0f, 1f)
-            )
-            val scale = 0.1f + 0.9f * EaseInOut.transform(progress.value)
+            val settled = progress.value
+            alpha = settled
+            val scale = 0.98f + 0.02f * settled
             scaleX = scale
             scaleY = scale
-            translationY = -size.height * (1f - slide)
-            transformOrigin = TransformOrigin.Center
+            translationY = offsetPx * (1f - settled)
         }
     ) {
         content()
     }
 }
-
-private const val SLIDE_MILLIS = 200
-private const val SCALE_MILLIS = 400

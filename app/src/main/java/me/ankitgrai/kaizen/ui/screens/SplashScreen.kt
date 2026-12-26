@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -27,6 +28,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.delay
 import me.ankitgrai.kaizen.R
 
@@ -38,19 +40,29 @@ fun SplashScreen(
     val scale = remember { Animatable(0.6f) }
 
     LaunchedEffect(Unit) {
-        alpha.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
-        )
-        delay(600)
+        val motionScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+        if (motionScale <= 0f) {
+            alpha.snapTo(1f)
+        } else {
+            alpha.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
+            )
+        }
+        delay(if (motionScale <= 0f) 120 else 600)
         onSplashFinished()
     }
 
     LaunchedEffect(Unit) {
-        scale.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
-        )
+        val motionScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+        if (motionScale <= 0f) {
+            scale.snapTo(1f)
+        } else {
+            scale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing)
+            )
+        }
     }
 
     Box(

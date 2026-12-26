@@ -1,5 +1,6 @@
 package me.ankitgrai.kaizen.ui.design
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.ankitgrai.kaizen.ui.components.roundedClickable
+import me.ankitgrai.kaizen.ui.theme.MotionTokens
 import me.ankitgrai.kaizen.ui.theme.chartAccentBarColor
 import me.ankitgrai.kaizen.ui.theme.chartMutedBarColor
 
@@ -404,7 +406,10 @@ private fun barHeight(entry: BarEntry, style: BarChartStyle, maxValue: Float): D
     }
     val animated by animateDpAsState(
         targetValue = target,
-        animationSpec = tween(220),
+        animationSpec = tween(
+            durationMillis = MotionTokens.StandardMs,
+            easing = FastOutSlowInEasing,
+        ),
         label = "usageBar",
     )
     return if (style.animate) animated else target

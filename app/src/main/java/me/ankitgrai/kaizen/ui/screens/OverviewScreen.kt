@@ -1,6 +1,8 @@
 package me.ankitgrai.kaizen.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -48,6 +50,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
 import me.ankitgrai.kaizen.data.reel.AppReelCount
 import me.ankitgrai.kaizen.data.reel.ReelSetup
@@ -72,6 +75,7 @@ import me.ankitgrai.kaizen.ui.design.MostUsedApps
 import me.ankitgrai.kaizen.ui.design.PromptMessage
 import me.ankitgrai.kaizen.ui.design.SelectableBarChart
 import me.ankitgrai.kaizen.ui.design.tabScreenPadding
+import me.ankitgrai.kaizen.ui.theme.MotionTokens
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 import me.ankitgrai.kaizen.viewmodel.DayAppsUiState
 import me.ankitgrai.kaizen.viewmodel.HistoryUiState
@@ -289,6 +293,18 @@ fun UsageSummary(
     val targetMillis = targetUsageMillis.coerceAtLeast(1L)
     val ratio = totalUsageMillis.toFloat() / targetMillis
     val percent = ((totalUsageMillis.toDouble() / targetMillis) * 100.0).roundToInt()
+    val ringVisible = hasUsageAccess && !isLoading && error == null
+    val animatedRatio by animateFloatAsState(
+        targetValue = if (ringVisible) ratio else 0f,
+        animationSpec = tween(
+            durationMillis = MotionTokens.EmphasizedMs,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "usageRingProgress",
+    )
+    val shownPercent = (animatedRatio * 100f).roundToInt()
+    val countFraction = if (ratio > 0f) (animatedRatio / ratio).coerceIn(0f, 1f) else 0f
+    val shownUsageMillis = (totalUsageMillis * countFraction).roundToLong()
 
     Row(
         modifier = modifier
@@ -335,7 +351,7 @@ fun UsageSummary(
 
                 else -> {
                     Text(
-                        text = formatDuration(totalUsageMillis),
+                        text = formatDuration(shownUsageMillis),
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )
@@ -348,12 +364,12 @@ fun UsageSummary(
             }
         }
 
-        if (hasUsageAccess && !isLoading && error == null) {
+        if (ringVisible) {
             CircularUsageIndicator(
                 size = 96.dp,
                 strokeWidth = 10.dp,
-                progress = ratio,
-                label = "$percent%",
+                progress = animatedRatio,
+                label = "$shownPercent%",
                 contentDescription = "Today's usage: ${formatDuration(totalUsageMillis)}, " +
                     "$percent% of the $targetText daily target",
             )
@@ -447,7 +463,10 @@ fun WeeklyUsageCard(
 
                     AnimatedContent(
                         targetState = selectedDay.date to selectedDay.totalUsageMillis,
-                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
+                        transitionSpec = {
+                            fadeIn(tween(MotionTokens.StandardMs, easing = FastOutSlowInEasing)) togetherWith
+                                fadeOut(tween(MotionTokens.QuickMs, easing = FastOutSlowInEasing))
+                        },
                         label = "selectedDayUsage",
                     ) { (date, millis) ->
                         val recorded = week.firstOrNull { it.date == date }?.recorded == true
