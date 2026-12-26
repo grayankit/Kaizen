@@ -11,7 +11,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.ImportExport
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Timer
@@ -87,6 +90,14 @@ internal fun SettingsMenuPage(
             icon = Icons.Outlined.Widgets,
             page = SettingsPage.Widgets,
             terms = listOf("opacity", "wallpaper", "home screen"),
+        ),
+        SettingsCategory(
+            group = "Data",
+            title = "Backup & restore",
+            description = "Export or import your data",
+            icon = Icons.Outlined.ImportExport,
+            page = SettingsPage.Backup,
+            terms = listOf("export", "import", "backup", "restore", "json", "file", "data"),
         ),
     ).filter { category ->
         query.isBlank() || category.matches(query)
@@ -354,6 +365,66 @@ internal fun AppearancePage(
             }
         }
     }
+}
+
+@Composable
+internal fun BackupPage(
+    query: String,
+    busy: Boolean,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+) {
+    val rows = listOf(
+        MenuItem(
+            "Export backup",
+            "Save usage history, reel counts, categories, and settings",
+            "export save backup json file data",
+        ) {
+            SettingsMenuRow(
+                icon = Icons.Outlined.FileUpload,
+                title = "Export backup",
+                description = if (busy) {
+                    "Working…"
+                } else {
+                    "Save usage history, reel counts, categories, and settings"
+                },
+                onClick = if (busy) null else onExport,
+            )
+        },
+        MenuItem(
+            "Import backup",
+            "Replace local data with a Kaizen backup file",
+            "import restore backup json file data",
+        ) {
+            SettingsMenuRow(
+                icon = Icons.Outlined.FileDownload,
+                title = "Import backup",
+                description = if (busy) {
+                    "Working…"
+                } else {
+                    "Replace local data with a Kaizen backup file"
+                },
+                onClick = if (busy) null else onImport,
+            )
+        },
+    ).matching(query)
+    if (rows.isEmpty()) {
+        SettingsEmptySearch(query)
+        return
+    }
+    SettingsMenuHeader("Data")
+    SettingsMenuCard {
+        rows.forEachIndexed { index, item ->
+            if (index > 0) SettingsMenuDivider()
+            item.content()
+        }
+    }
+    Text(
+        text = "Backups are plain JSON files and stay on the device or location you choose. System permissions and the accessibility service aren't included.",
+        modifier = Modifier.padding(start = 8.dp, top = 14.dp, end = 8.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

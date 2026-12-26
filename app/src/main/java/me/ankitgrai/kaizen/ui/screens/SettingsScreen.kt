@@ -1,6 +1,8 @@
 package me.ankitgrai.kaizen.ui.screens
 
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,12 +25,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import me.ankitgrai.kaizen.data.backup.BackupRepository
 import me.ankitgrai.kaizen.data.reel.ReelApps
 import me.ankitgrai.kaizen.data.reel.ReelSetup
 import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
 import me.ankitgrai.kaizen.ui.design.BackTopBar
+import me.ankitgrai.kaizen.ui.settings.BackupDialog
+import me.ankitgrai.kaizen.ui.settings.BackupDialogState
 import me.ankitgrai.kaizen.ui.settings.ScreenTimeTargetDialog
 import me.ankitgrai.kaizen.ui.settings.SettingsSearchField
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
@@ -44,6 +51,7 @@ enum class SettingsPage {
     Reels,
     Appearance,
     Widgets,
+    Backup,
 }
 
 @Composable
@@ -63,9 +71,58 @@ fun SettingsScreen(
     var widgetOpacity by remember { mutableIntStateOf(WidgetSettings.readOpacityPercent(context)) }
     var serviceOn by remember { mutableStateOf(ReelSetup.isEnabled(context)) }
     var reelChoices by remember { mutableStateOf(ReelApps.installedChoices(context)) }
+    var backupDialog by remember { mutableStateOf<BackupDialogState?>(null) }
+    var backupBusy by remember { mutableStateOf(false) }
+    val backupRepository = remember(context) { BackupRepository(context) }
 
     val categories by usageViewModel.categories.collectAsStateWithLifecycle()
     val customCategories by usageViewModel.customCategories.collectAsStateWithLifecycle()
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                backupBusy = true
+                try {
+                    val backup = backupRepository.exportTo(uri)
+                    backupDialog = BackupDialogState.ExportSuccess(backup.summary)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    backupDialog = BackupDialogState.Error(
+                        title = "Couldn't export backup",
+                        message = error.message ?: "Unable to write the backup file.",
+                    )
+                } finally {
+                    backupBusy = false
+                }
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                backupBusy = true
+                try {
+                    val backup = backupRepository.readFrom(uri)
+                    backupDialog = BackupDialogState.ImportConfirm(backup)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    backupDialog = BackupDialogState.Error(
+                        title = "Couldn't import backup",
+                        message = error.message ?: "The selected file isn't a valid Kaizen backup.",
+                    )
+                } finally {
+                    backupBusy = false
+                }
+            }
+        }
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         serviceOn = ReelSetup.isEnabled(context)
@@ -80,6 +137,7 @@ fun SettingsScreen(
         SettingsPage.Reels -> "Reel counter"
         SettingsPage.Appearance -> "Appearance"
         SettingsPage.Widgets -> "Widgets"
+        SettingsPage.Backup -> "Backup & restore"
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -151,9 +209,54 @@ fun SettingsScreen(
                             WidgetUpdater.publishAppearance(context)
                         },
                     )
+                    SettingsPage.Backup -> BackupPage(
+                        query = query,
+                        busy = backupBusy,
+                        onExport = {
+                            exportLauncher.launch("kaizen-backup-${LocalDate.now()}.json")
+                        },
+                        onImport = {
+                            importLauncher.launch(arrayOf("*/*"))
+                        },
+                    )
                 }
             }
         }
+    }
+
+    backupDialog?.let { dialog ->
+        BackupDialog(
+            state = dialog,
+            onDismiss = { backupDialog = null },
+            onConfirmImport = {
+                val pending = (dialog as? BackupDialogState.ImportConfirm)?.backup
+                if (pending != null) {
+                    backupDialog = null
+                    scope.launch {
+                        backupBusy = true
+                        try {
+                            backupRepository.importBackup(pending)
+                            settings.syncFromStore()
+                            screenTime?.syncFromStore()
+                            widgetOpacity = WidgetSettings.readOpacityPercent(context)
+                            WidgetUpdater.publishAppearance(context)
+                            WidgetUpdater.publish(context)
+                            usageViewModel.refreshAll()
+                            backupDialog = BackupDialogState.ImportSuccess(pending.summary)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            backupDialog = BackupDialogState.Error(
+                                title = "Couldn't import backup",
+                                message = error.message ?: "Unable to import the backup file.",
+                            )
+                        } finally {
+                            backupBusy = false
+                        }
+                    }
+                }
+            },
+        )
     }
 
     if (showTargetDialog && screenTime != null) {

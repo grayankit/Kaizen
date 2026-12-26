@@ -105,6 +105,13 @@ class ThemeSettings(context: Context) {
         save()
     }
 
+    fun syncFromStore() {
+        val stored = ThemeSettingsStore.read(appContext)
+        themeId = stored.themeId
+        mode = stored.mode
+        oled = stored.oled
+    }
+
     private fun save() {
         ThemeSettingsStore.save(
             appContext,

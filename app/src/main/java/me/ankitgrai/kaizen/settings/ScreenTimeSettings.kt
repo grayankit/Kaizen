@@ -31,6 +31,11 @@ class ScreenTimeSettings(context: Context) {
     val targetMillis: Long
         get() = targetMinutes * 60_000L
 
+    fun syncFromStore() {
+        targetMinutes = readTargetMinutes(appContext)
+        reelApps = readReelApps(appContext)
+    }
+
     fun selectTargetMinutes(minutes: Int) {
         val snapped = snapTargetMinutes(minutes)
         targetMinutes = snapped
@@ -79,18 +84,46 @@ class ScreenTimeSettings(context: Context) {
         private const val KEY_REEL_APPS = "reel_apps"
         private const val KEY_SEEN_REEL_APPS = "reel_apps_seen"
 
-        fun readTargetMillis(context: Context): Long {
+        fun readTargetMinutes(context: Context): Int {
             val minutes = context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getInt(KEY_TARGET_MINUTES, DEFAULT_TARGET_MINUTES)
-            return snapTargetMinutes(minutes) * 60_000L
+            return snapTargetMinutes(minutes)
         }
+
+        fun readTargetMillis(context: Context): Long = readTargetMinutes(context) * 60_000L
 
         fun readReelApps(context: Context): Set<String> {
             val stored = context.applicationContext
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_REEL_APPS, null)
             return parseReelApps(stored)
+        }
+
+        fun readSeenReelApps(context: Context): Set<String>? {
+            return context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getStringSet(KEY_SEEN_REEL_APPS, null)
+                ?.toSet()
+        }
+
+        internal fun writeStoredSettings(
+            context: Context,
+            targetMinutes: Int,
+            reelApps: Collection<String>,
+            seenReelApps: Collection<String>?,
+        ) {
+            val prefs = context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit {
+                putInt(KEY_TARGET_MINUTES, snapTargetMinutes(targetMinutes))
+                putString(KEY_REEL_APPS, reelApps.sorted().joinToString(","))
+                if (seenReelApps == null) {
+                    remove(KEY_SEEN_REEL_APPS)
+                } else {
+                    putStringSet(KEY_SEEN_REEL_APPS, seenReelApps.toSet())
+                }
+            }
         }
 
         fun registerReelAppsListener(

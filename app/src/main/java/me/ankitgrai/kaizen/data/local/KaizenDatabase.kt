@@ -26,6 +26,7 @@ abstract class KaizenDatabase : RoomDatabase() {
     abstract fun usageHistoryDao(): UsageHistoryDao
     abstract fun reelDao(): ReelDao
     abstract fun categoryDao(): CategoryDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         @Volatile

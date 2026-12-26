@@ -79,6 +79,7 @@ private object Routes {
     const val SETTINGS_REELS = "settings/reels"
     const val SETTINGS_APPEARANCE = "settings/appearance"
     const val SETTINGS_WIDGETS = "settings/widgets"
+    const val SETTINGS_BACKUP = "settings/backup"
     const val REELS = "reels"
     const val MANAGE_CATEGORIES = "manage_categories"
 
@@ -88,6 +89,7 @@ private object Routes {
         SettingsPage.Reels -> SETTINGS_REELS
         SettingsPage.Appearance -> SETTINGS_APPEARANCE
         SettingsPage.Widgets -> SETTINGS_WIDGETS
+        SettingsPage.Backup -> SETTINGS_BACKUP
     }
 }
 
@@ -199,6 +201,7 @@ fun AppNavigation(
                     Routes.SETTINGS_REELS to SettingsPage.Reels,
                     Routes.SETTINGS_APPEARANCE to SettingsPage.Appearance,
                     Routes.SETTINGS_WIDGETS to SettingsPage.Widgets,
+                    Routes.SETTINGS_BACKUP to SettingsPage.Backup,
                 )) {
                     composable(route) {
                         ScreenSurface {

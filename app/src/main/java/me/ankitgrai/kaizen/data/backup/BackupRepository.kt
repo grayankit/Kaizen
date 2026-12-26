@@ -1,0 +1,185 @@
+package me.ankitgrai.kaizen.data.backup
+
+import android.content.Context
+import android.net.Uri
+import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.ankitgrai.kaizen.data.local.AppCategoryOverrideEntity
+import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
+import me.ankitgrai.kaizen.data.local.DailyAppUsageEntity
+import me.ankitgrai.kaizen.data.local.DailyDeviceUsageEntity
+import me.ankitgrai.kaizen.data.local.HourlyAppCoverageEntity
+import me.ankitgrai.kaizen.data.local.HourlyAppUsageEntity
+import me.ankitgrai.kaizen.data.local.HourlyDeviceUsageEntity
+import me.ankitgrai.kaizen.data.local.KaizenDatabase
+import me.ankitgrai.kaizen.data.local.ReelHourEntity
+import me.ankitgrai.kaizen.data.local.ReelSessionEntity
+import me.ankitgrai.kaizen.settings.ScreenTimeSettings
+import me.ankitgrai.kaizen.ui.theme.AppThemeId
+import me.ankitgrai.kaizen.ui.theme.ThemeMode
+import me.ankitgrai.kaizen.ui.theme.ThemeSelection
+import me.ankitgrai.kaizen.ui.theme.ThemeSettingsStore
+import me.ankitgrai.kaizen.widget.WidgetSettings
+
+class BackupRepository(context: Context) {
+    private val appContext = context.applicationContext
+    private val database = KaizenDatabase.get(appContext)
+    private val dao = database.backupDao()
+
+    suspend fun exportTo(uri: Uri): BackupFile {
+        val backup = createBackup()
+        val text = BackupCodec.encode(backup)
+        withContext(Dispatchers.IO) {
+            val output = appContext.contentResolver.openOutputStream(uri, "wt")
+                ?: throw BackupException("Couldn't open the selected file for writing.")
+            output.bufferedWriter(Charsets.UTF_8).use { writer -> writer.write(text) }
+        }
+        return backup
+    }
+
+    suspend fun readFrom(uri: Uri): BackupFile = withContext(Dispatchers.IO) {
+        val input = appContext.contentResolver.openInputStream(uri)
+            ?: throw BackupException("Couldn't open the selected file.")
+        val text = input.bufferedReader(Charsets.UTF_8).use { reader ->
+            val builder = StringBuilder()
+            val buffer = CharArray(8 * 1024)
+            while (true) {
+                val count = reader.read(buffer)
+                if (count < 0) break
+                if (builder.length + count > MAX_BACKUP_CHARS) {
+                    throw BackupException(
+                        "The selected file is too large to be a Kaizen backup."
+                    )
+                }
+                builder.append(buffer, 0, count)
+            }
+            builder.toString()
+        }
+        BackupCodec.decode(text)
+    }
+
+    suspend fun importBackup(backup: BackupFile) {
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                dao.clearAppCategoryOverrides()
+                dao.clearCustomCategories()
+                dao.clearReelHourCounts()
+                dao.clearReelSessions()
+                dao.clearHourlyAppCoverage()
+                dao.clearHourlyAppUsage()
+                dao.clearHourlyDeviceUsage()
+                dao.clearDailyAppUsage()
+                dao.clearDailyDeviceUsage()
+
+                if (backup.dailyDeviceUsage.isNotEmpty()) {
+                    dao.insertDailyDeviceUsage(backup.dailyDeviceUsage)
+                }
+                if (backup.dailyAppUsage.isNotEmpty()) {
+                    dao.insertDailyAppUsage(backup.dailyAppUsage)
+                }
+                if (backup.hourlyDeviceUsage.isNotEmpty()) {
+                    dao.insertHourlyDeviceUsage(backup.hourlyDeviceUsage)
+                }
+                if (backup.hourlyAppUsage.isNotEmpty()) {
+                    dao.insertHourlyAppUsage(backup.hourlyAppUsage)
+                }
+                if (backup.hourlyAppCoverage.isNotEmpty()) {
+                    dao.insertHourlyAppCoverage(backup.hourlyAppCoverage)
+                }
+                if (backup.reelSessions.isNotEmpty()) {
+                    dao.insertReelSessions(backup.reelSessions)
+                }
+                if (backup.reelHourCounts.isNotEmpty()) {
+                    dao.insertReelHourCounts(backup.reelHourCounts)
+                }
+                if (backup.customCategories.isNotEmpty()) {
+                    dao.insertCustomCategories(backup.customCategories)
+                }
+                if (backup.appCategoryOverrides.isNotEmpty()) {
+                    dao.insertAppCategoryOverrides(backup.appCategoryOverrides)
+                }
+            }
+        }
+        applySettings(backup.settings)
+    }
+
+    private suspend fun createBackup(): BackupFile {
+        val settings = readSettings()
+        return withContext(Dispatchers.IO) {
+            val data = database.withTransaction {
+                BackupData(
+                    dailyDeviceUsage = dao.dailyDeviceUsage(),
+                    dailyAppUsage = dao.dailyAppUsage(),
+                    hourlyDeviceUsage = dao.hourlyDeviceUsage(),
+                    hourlyAppUsage = dao.hourlyAppUsage(),
+                    hourlyAppCoverage = dao.hourlyAppCoverage(),
+                    reelSessions = dao.reelSessions(),
+                    reelHourCounts = dao.reelHourCounts(),
+                    customCategories = dao.customCategories(),
+                    appCategoryOverrides = dao.appCategoryOverrides(),
+                )
+            }
+            BackupFile(
+                exportedAt = System.currentTimeMillis(),
+                dailyDeviceUsage = data.dailyDeviceUsage,
+                dailyAppUsage = data.dailyAppUsage,
+                hourlyDeviceUsage = data.hourlyDeviceUsage,
+                hourlyAppUsage = data.hourlyAppUsage,
+                hourlyAppCoverage = data.hourlyAppCoverage,
+                reelSessions = data.reelSessions,
+                reelHourCounts = data.reelHourCounts,
+                customCategories = data.customCategories,
+                appCategoryOverrides = data.appCategoryOverrides,
+                settings = settings,
+            )
+        }
+    }
+
+    private fun readSettings(): BackupSettings {
+        val theme = ThemeSettingsStore.read(appContext)
+        return BackupSettings(
+            screenTimeTargetMinutes = ScreenTimeSettings.readTargetMinutes(appContext),
+            reelApps = ScreenTimeSettings.readReelApps(appContext).sorted(),
+            reelAppsSeen = ScreenTimeSettings.readSeenReelApps(appContext)?.sorted(),
+            themeId = theme.themeId.storageKey,
+            themeMode = theme.mode.storageKey,
+            oled = theme.oled,
+            widgetOpacityPercent = WidgetSettings.readOpacityPercent(appContext),
+        )
+    }
+
+    private fun applySettings(settings: BackupSettings) {
+        ScreenTimeSettings.writeStoredSettings(
+            context = appContext,
+            targetMinutes = settings.screenTimeTargetMinutes,
+            reelApps = settings.reelApps,
+            seenReelApps = settings.reelAppsSeen,
+        )
+        ThemeSettingsStore.save(
+            appContext,
+            ThemeSelection(
+                themeId = AppThemeId.fromKey(settings.themeId),
+                mode = ThemeMode.fromKey(settings.themeMode),
+                oled = settings.oled,
+            ),
+        )
+        WidgetSettings.writeOpacityPercent(appContext, settings.widgetOpacityPercent)
+    }
+
+    private data class BackupData(
+        val dailyDeviceUsage: List<DailyDeviceUsageEntity>,
+        val dailyAppUsage: List<DailyAppUsageEntity>,
+        val hourlyDeviceUsage: List<HourlyDeviceUsageEntity>,
+        val hourlyAppUsage: List<HourlyAppUsageEntity>,
+        val hourlyAppCoverage: List<HourlyAppCoverageEntity>,
+        val reelSessions: List<ReelSessionEntity>,
+        val reelHourCounts: List<ReelHourEntity>,
+        val customCategories: List<CustomCategoryEntity>,
+        val appCategoryOverrides: List<AppCategoryOverrideEntity>,
+    )
+
+    private companion object {
+        const val MAX_BACKUP_CHARS = 25 * 1024 * 1024
+    }
+}
