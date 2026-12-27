@@ -15,6 +15,7 @@ import me.ankitgrai.kaizen.data.local.HourlyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.ReelHourEntity
 import me.ankitgrai.kaizen.data.local.ReelSessionEntity
 import me.ankitgrai.kaizen.domain.AppCategory
+import me.ankitgrai.kaizen.settings.GraphStyle
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
 import me.ankitgrai.kaizen.ui.theme.AppThemeId
 import me.ankitgrai.kaizen.ui.theme.ThemeMode
@@ -189,6 +190,7 @@ object BackupCodec {
                         }
                     )
                     addProperty("widgetOpacityPercent", backup.settings.widgetOpacityPercent)
+                    addProperty("graphStyle", backup.settings.graphStyle)
                 }
             )
         }
@@ -206,7 +208,9 @@ object BackupCodec {
             }
             val version = root.requireLong("version")
             if (version > BACKUP_VERSION) throw BackupException(NEWER_BACKUP)
-            if (version != BACKUP_VERSION.toLong()) throw BackupException(INVALID_BACKUP)
+            if (version != 1L && version != BACKUP_VERSION.toLong()) {
+                throw BackupException(INVALID_BACKUP)
+            }
 
             val backup = BackupFile(
                 exportedAt = root.requireLong("exportedAt"),
@@ -270,7 +274,7 @@ object BackupCodec {
                         categoryName = row.requireString("categoryName"),
                     )
                 },
-                settings = root.requireObject("settings").toBackupSettings(),
+                settings = root.requireObject("settings").toBackupSettings(version),
             )
             validate(backup)
             backup
@@ -281,7 +285,7 @@ object BackupCodec {
         }
     }
 
-    private fun JsonObject.toBackupSettings(): BackupSettings {
+    private fun JsonObject.toBackupSettings(version: Long): BackupSettings {
         val theme = requireObject("theme")
         return BackupSettings(
             screenTimeTargetMinutes = requireInt("screenTimeTargetMinutes"),
@@ -291,6 +295,11 @@ object BackupCodec {
             themeMode = theme.requireString("mode"),
             oled = theme.requireBoolean("oled"),
             widgetOpacityPercent = requireInt("widgetOpacityPercent"),
+            graphStyle = if (version == 1L) {
+                GraphStyle.Line.storageKey
+            } else {
+                requireString("graphStyle")
+            },
         )
     }
 
@@ -387,6 +396,7 @@ object BackupCodec {
         ) {
             invalid()
         }
+        if (settings.graphStyle !in GraphStyle.entries.map { it.storageKey }) invalid()
     }
 
     private fun requirePackageList(values: List<String>) {

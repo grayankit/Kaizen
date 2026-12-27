@@ -21,12 +21,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.ankitgrai.kaizen.ui.components.KaizenSearchField
 import me.ankitgrai.kaizen.ui.components.roundedClickable
+import me.ankitgrai.kaizen.ui.components.roundedToggleable
 
 private val MenuShape = RoundedCornerShape(16.dp)
 
@@ -49,7 +53,9 @@ internal fun SettingsSearchField(
 internal fun SettingsMenuHeader(title: String) {
     Text(
         text = title.uppercase(),
-        modifier = Modifier.padding(start = 8.dp, top = 4.dp, end = 8.dp, bottom = 10.dp),
+        modifier = Modifier
+            .padding(start = 8.dp, top = 4.dp, end = 8.dp, bottom = 10.dp)
+            .semantics { heading() },
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary,
         fontWeight = FontWeight.Bold,
@@ -112,16 +118,22 @@ internal fun SettingsMenuRow(
     icon: ImageVector? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    toggleChecked: Boolean? = null,
+    onToggle: ((Boolean) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (onClick != null) {
-                    Modifier.roundedClickable(MenuShape, onClick = onClick)
-                } else {
-                    Modifier
+                when {
+                    onToggle != null -> Modifier.roundedToggleable(
+                        shape = MenuShape,
+                        checked = toggleChecked == true,
+                        onCheckedChange = onToggle,
+                    )
+                    onClick != null -> Modifier.roundedClickable(MenuShape, onClick = onClick)
+                    else -> Modifier
                 },
             )
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -178,12 +190,14 @@ internal fun SettingsMenuSwitch(
         icon = icon,
         title = title,
         description = description,
-        onClick = { onCheckedChange(!checked) },
+        onClick = null,
+        toggleChecked = checked,
+        onToggle = onCheckedChange,
         leading = leading,
         trailing = {
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = null,
             )
         },
     )

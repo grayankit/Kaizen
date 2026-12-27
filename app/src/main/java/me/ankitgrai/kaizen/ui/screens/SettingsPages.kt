@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Category
@@ -18,8 +20,10 @@ import androidx.compose.material.icons.outlined.ImportExport
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,15 +31,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import me.ankitgrai.kaizen.data.reel.ReelAppChoice
+import me.ankitgrai.kaizen.settings.GraphStyle
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
 import me.ankitgrai.kaizen.settings.formatScreenTimeTarget
 import me.ankitgrai.kaizen.ui.components.AppIcon
 import me.ankitgrai.kaizen.ui.design.SelectableChip
+import me.ankitgrai.kaizen.ui.settings.GraphStylePreviewCard
 import me.ankitgrai.kaizen.ui.settings.SettingsCategoryRow
 import me.ankitgrai.kaizen.ui.settings.SettingsEmptySearch
 import me.ankitgrai.kaizen.ui.settings.SettingsMenuCard
@@ -55,6 +62,7 @@ internal fun SettingsMenuPage(
     serviceOn: Boolean,
     themeLabel: String,
     modeLabel: String,
+    graphStyle: GraphStyle,
     widgetOpacity: Int,
     onOpen: (SettingsPage) -> Unit,
 ) {
@@ -91,6 +99,14 @@ internal fun SettingsMenuPage(
             icon = Icons.Outlined.Widgets,
             page = SettingsPage.Widgets,
             terms = listOf("opacity", "wallpaper", "home screen"),
+        ),
+        SettingsCategory(
+            group = "Graph",
+            title = "Chart style",
+            description = graphStyle.label,
+            icon = Icons.Outlined.ShowChart,
+            page = SettingsPage.Graph,
+            terms = listOf("graph", "chart", "line", "bar", "style", "visual"),
         ),
         SettingsCategory(
             group = "Data",
@@ -326,9 +342,71 @@ internal fun ReelPage(
                             initials = app.label.firstOrNull()?.uppercase() ?: "?",
                             color = MaterialTheme.colorScheme.primary,
                             size = 28.dp,
+                            backgroundColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         )
                     },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun GraphPage(
+    query: String,
+    style: GraphStyle,
+    onStyle: (GraphStyle) -> Unit,
+) {
+    val needle = query.trim()
+    val show = needle.isBlank() ||
+        listOf("graph", "chart", "line", "bar", "style", "visual").any {
+            it.contains(needle, ignoreCase = true)
+        }
+    if (!show) {
+        SettingsEmptySearch(query)
+        return
+    }
+    SettingsMenuHeader("Style")
+    SettingsMenuCard {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ShowChart,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Chart style",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = style.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GraphStyle.entries.forEach { choice ->
+                    GraphStylePreviewCard(
+                        style = choice,
+                        selected = choice == style,
+                        onClick = { onStyle(choice) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }

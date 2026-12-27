@@ -25,6 +25,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
+import me.ankitgrai.kaizen.ui.theme.appAccentColor
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 import me.ankitgrai.kaizen.ui.theme.chartUsageTrackColor
 
@@ -45,11 +46,13 @@ fun AppUsageRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
+    val cardColor = chartSurfaceColor()
+    val accentColor = appAccentColor(MaterialTheme.colorScheme, app.color)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .roundedClickable(RoundedCornerShape(17.dp), onClick = onClick)
-            .background(chartSurfaceColor())
+            .background(cardColor)
             .padding(12.dp)
     ) {
         Row(
@@ -60,7 +63,8 @@ fun AppUsageRow(
                 packageName = app.packageName,
                 initials = app.initials,
                 color = app.color,
-                size = 44.dp
+                size = 44.dp,
+                backgroundColor = cardColor,
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(
@@ -115,7 +119,7 @@ fun AppUsageRow(
                         )
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(50))
-                        .background(app.color)
+                        .background(accentColor)
                 )
             }
         }

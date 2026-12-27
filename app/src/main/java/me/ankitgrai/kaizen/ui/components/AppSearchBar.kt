@@ -15,8 +15,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -35,15 +33,8 @@ fun KaizenSearchField(
         onValueChange = onQueryChange,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .semantics(mergeDescendants = true) { contentDescription = placeholder },
-        placeholder = {
-            Text(
-                text = placeholder,
-                color = scheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        },
+            .heightIn(min = 48.dp),
+        label = { Text(placeholder) },
         leadingIcon = {
             Icon(
                 imageVector = Icons.Outlined.Search,
@@ -83,6 +74,8 @@ fun KaizenSearchField(
             unfocusedLeadingIconColor = scheme.onSurfaceVariant,
             focusedTrailingIconColor = scheme.onSurfaceVariant,
             unfocusedTrailingIconColor = scheme.onSurfaceVariant,
+            focusedLabelColor = scheme.primary,
+            unfocusedLabelColor = scheme.onSurfaceVariant,
         ),
     )
 }

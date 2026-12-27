@@ -24,6 +24,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,6 +67,7 @@ fun ScreenHeader(
     ) {
         Text(
             text = title,
+            modifier = Modifier.semantics { heading() },
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
@@ -89,7 +92,12 @@ fun BackTopBar(
 ) {
     TopAppBar(
         windowInsets = WindowInsets(0.dp),
-        title = { Text(title) },
+        title = {
+            Text(
+                text = title,
+                modifier = Modifier.semantics { heading() },
+            )
+        },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(

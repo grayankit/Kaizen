@@ -11,7 +11,7 @@ import me.ankitgrai.kaizen.data.local.ReelHourEntity
 import me.ankitgrai.kaizen.data.local.ReelSessionEntity
 
 const val BACKUP_FORMAT = "kaizen-backup"
-const val BACKUP_VERSION = 1
+const val BACKUP_VERSION = 2
 
 class BackupException(message: String) : Exception(message)
 
@@ -23,6 +23,7 @@ data class BackupSettings(
     val themeMode: String,
     val oled: Boolean,
     val widgetOpacityPercent: Int,
+    val graphStyle: String,
 )
 
 data class BackupFile(

@@ -5,6 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import me.ankitgrai.kaizen.ui.mapping.appFallbackPalette
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,23 +26,23 @@ class ChartColorTest {
         val background = scheme.background
 
         assertTrue(
-            "$themeName muted bar contrast",
-            contrastRatio(chartMutedBarColor(scheme, selected = false), card) >=
+            "$themeName muted line contrast",
+            contrastRatio(chartMutedColor(scheme, selected = false), card) >=
                 CHART_MIN_NON_TEXT_CONTRAST,
         )
         assertTrue(
             "$themeName muted selected contrast",
-            contrastRatio(chartMutedBarColor(scheme, selected = true), card) >=
+            contrastRatio(chartMutedColor(scheme, selected = true), card) >=
                 CHART_SELECTED_CONTRAST,
         )
         assertTrue(
-            "$themeName accent bar contrast",
-            contrastRatio(chartAccentBarColor(scheme, selected = false), card) >=
+            "$themeName accent line contrast",
+            contrastRatio(chartAccentColor(scheme, selected = false), card) >=
                 CHART_MIN_NON_TEXT_CONTRAST,
         )
         assertTrue(
             "$themeName accent selected contrast",
-            contrastRatio(chartAccentBarColor(scheme, selected = true), card) >=
+            contrastRatio(chartAccentColor(scheme, selected = true), card) >=
                 CHART_SELECTED_CONTRAST,
         )
         assertTrue(
@@ -106,6 +107,32 @@ class ChartColorTest {
             }
         }
     }
+
+    @Test
+    fun fallbackAppAccentsMeetContrastInEveryTheme() {
+        val safeCardRatio = chartSafeAccentRatio()
+        val safeTextRatio = 4.5f
+        for (themeId in AppThemeId.entries) {
+            for (mode in Mode.entries) {
+                val scheme = resolved(themeId, mode)
+                val card = chartSurfaceColor(scheme)
+                for (seed in appFallbackPalette) {
+                    val safeAccent = appAccentColor(scheme, seed, safeCardRatio)
+                    assertTrue(
+                        "${themeId.label} $mode fallback accent contrast",
+                        contrastRatio(safeAccent, card) >= safeCardRatio - 0.01f,
+                    )
+                    val safeInitials = ensureContrast(seed, scheme.surfaceVariant, safeTextRatio)
+                    assertTrue(
+                        "${themeId.label} $mode fallback initials contrast",
+                        contrastRatio(safeInitials, scheme.surfaceVariant) >= safeTextRatio - 0.01f,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun chartSafeAccentRatio(): Float = CHART_MIN_NON_TEXT_CONTRAST
 
     @Test
     fun baselineMaterialSchemesMeetChartContrastTargets() {

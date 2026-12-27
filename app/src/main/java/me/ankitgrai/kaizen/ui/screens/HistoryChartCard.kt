@@ -13,6 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
@@ -31,9 +33,10 @@ import me.ankitgrai.kaizen.domain.isFutureHour
 import me.ankitgrai.kaizen.ui.components.HourUsageDetail
 import me.ankitgrai.kaizen.ui.components.HourlyUsageChart
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
-import me.ankitgrai.kaizen.ui.design.BarEntry
 import me.ankitgrai.kaizen.ui.design.CenteredProgress
-import me.ankitgrai.kaizen.ui.design.SelectableBarChart
+import me.ankitgrai.kaizen.ui.design.LineChartStyle
+import me.ankitgrai.kaizen.ui.design.LineEntry
+import me.ankitgrai.kaizen.ui.design.SelectableUsageChart
 import me.ankitgrai.kaizen.ui.design.UsageDetailCard
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 import me.ankitgrai.kaizen.viewmodel.DayHoursUiState
@@ -64,6 +67,7 @@ internal fun HistoryChartCard(
     ) {
         Text(
             text = chartHeading(selectedPeriod),
+            modifier = Modifier.semantics { heading() },
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
@@ -277,10 +281,11 @@ private fun HistoryUsageChart(
     onDaySelected: (LocalDate) -> Unit,
 ) {
     val locale = LocalLocale.current.platformLocale
-    SelectableBarChart(
+    SelectableUsageChart(
         entries = days.map { day ->
             val selected = day.date == selectedDate
-            BarEntry(
+            val future = day.date.isAfter(today)
+            LineEntry(
                 id = day.date.toString(),
                 label = when (period) {
                     UsagePeriod.DAY -> day.date.formatShortDayMonth(locale)
@@ -292,8 +297,8 @@ private fun HistoryUsageChart(
                     }
                 },
                 value = day.totalUsageMillis.toFloat(),
-                showBar = day.recorded && day.totalUsageMillis > 0L,
-                clickable = !day.date.isAfter(today),
+                available = day.recorded && !future,
+                clickable = !future,
                 contentDescription = "${day.date.formatWeekdayDate(locale)}, ${
                     if (day.recorded) formatDuration(day.totalUsageMillis) else "No usage data"
                 }",
@@ -301,6 +306,7 @@ private fun HistoryUsageChart(
         },
         selectedId = selectedDate?.toString(),
         onSelected = { onDaySelected(LocalDate.parse(it)) },
-        style = BarChartStyle.HistoryDays,
+        lineStyle = LineChartStyle.History,
+        barStyle = BarChartStyle.HistoryDays,
     )
 }

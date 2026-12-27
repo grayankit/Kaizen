@@ -326,7 +326,7 @@ class UsageViewModel(
         try {
             val usage = repository.refreshUsage(force)
             if (load != todayLoad) return
-            val installed = repository.getInstalledApps(force = true)
+            val installed = repository.getInstalledApps(force = force)
             if (load != todayLoad) return
             val usageDays = repository.getDailyDeviceUsage(days = 2)
             if (load != todayLoad) return

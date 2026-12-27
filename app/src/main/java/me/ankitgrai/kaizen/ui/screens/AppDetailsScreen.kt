@@ -48,6 +48,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
@@ -86,9 +87,10 @@ import me.ankitgrai.kaizen.ui.components.rememberPeriodPagerState
 import me.ankitgrai.kaizen.ui.components.rememberToday
 import me.ankitgrai.kaizen.ui.design.BackTopBar
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
-import me.ankitgrai.kaizen.ui.design.BarEntry
 import me.ankitgrai.kaizen.ui.design.CenteredProgress
-import me.ankitgrai.kaizen.ui.design.SelectableBarChart
+import me.ankitgrai.kaizen.ui.design.LineChartStyle
+import me.ankitgrai.kaizen.ui.design.LineEntry
+import me.ankitgrai.kaizen.ui.design.SelectableUsageChart
 import me.ankitgrai.kaizen.ui.design.UsageDetailCard
 import me.ankitgrai.kaizen.ui.theme.KaizenTheme
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
@@ -348,10 +350,12 @@ fun AppDetailsContent(
                     initials = app?.initials ?: "?",
                     color = app?.color ?: MaterialTheme.colorScheme.primary,
                     size = 60.dp,
+                    backgroundColor = MaterialTheme.colorScheme.background,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = app?.name ?: packageName,
+                        modifier = Modifier.semantics { heading() },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -523,6 +527,7 @@ private fun AppHourChart(
     ) {
         Text(
             text = "Usage by hour",
+            modifier = Modifier.semantics { heading() },
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
@@ -593,6 +598,7 @@ private fun AppHistoryChart(
     ) {
         Text(
             text = if (period == UsagePeriod.MONTH) "Usage by day" else "Daily screen time",
+            modifier = Modifier.semantics { heading() },
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
@@ -625,15 +631,16 @@ private fun AppHistoryChart(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> {
-                SelectableBarChart(
+                SelectableUsageChart(
                     entries = days.map { day ->
                         val selected = day.date == selectedDay?.date
-                        BarEntry(
+                        val future = day.date.isAfter(today)
+                        LineEntry(
                             id = day.date.toString(),
-                            label = appBarLabel(day.date, period, selected, locale),
+                            label = appLineLabel(day.date, period, selected, locale),
                             value = day.millis.toFloat(),
-                            showBar = day.recorded && day.millis > 0L,
-                            clickable = !day.date.isAfter(today),
+                            available = day.recorded && !future,
+                            clickable = !future,
                             contentDescription = "${day.date.formatWeekdayDate(locale)}, ${
                                 if (day.recorded) formatDuration(day.millis) else "No usage data"
                             }",
@@ -641,7 +648,8 @@ private fun AppHistoryChart(
                     },
                     selectedId = selectedDay?.date?.toString(),
                     onSelected = { onDaySelected(LocalDate.parse(it)) },
-                    style = BarChartStyle.HistoryDays,
+                    lineStyle = LineChartStyle.History,
+                    barStyle = BarChartStyle.HistoryDays,
                 )
                 val day = selectedDay ?: return@Column
                 UsageDetailCard(
@@ -660,7 +668,7 @@ private fun appDaySubtitle(day: AppHistoryDay, today: LocalDate): String = when 
     else -> "Screen time"
 }
 
-private fun appBarLabel(
+private fun appLineLabel(
     date: LocalDate,
     period: UsagePeriod,
     selected: Boolean,

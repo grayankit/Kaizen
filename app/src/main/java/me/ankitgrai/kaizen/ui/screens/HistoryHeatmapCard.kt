@@ -2,8 +2,10 @@ package me.ankitgrai.kaizen.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -87,6 +91,9 @@ private val WeekWeekdayLabels = setOf(
 )
 
 private val MonthCellHeight = 48.dp
+// Slight headroom above 48dp keeps pixel-rounded cells at the 48dp minimum.
+private val MinHeatmapCellWidth = 48.2.dp
+private val HeatmapCellGap = 1.dp
 
 @Composable
 internal fun HistoryHeatmapCard(
@@ -146,6 +153,7 @@ internal fun HistoryHeatmapCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Calendar heatmap",
+                    modifier = Modifier.semantics { heading() },
                     color = scheme.onSurface,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -462,46 +470,63 @@ private fun MonthHeatmap(
                     columnCount = CalendarWeekdays.size,
                 )
             },
-        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            CalendarWeekdays.forEach { weekday ->
-                Text(
-                    text = weekday.getDisplayName(TextStyle.SHORT, locale),
-                    modifier = Modifier.weight(1f),
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
-            }
-        }
-        weeks.forEachIndexed { weekIndex, week ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val gridWidth = maxOf(
+                maxWidth,
+                MinHeatmapCellWidth * 7 + HeatmapCellGap * 6,
+            )
+            val scrollState = rememberScrollState()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(scrollState),
             ) {
-                week.forEachIndexed { columnIndex, date ->
-                    if (YearMonth.from(date) != month) {
-                        Spacer(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(MonthCellHeight),
-                        )
-                    } else {
-                        MonthHeatmapCell(
-                            day = heatmapDay(date, historyByDate, maxUsage, today),
-                            selected = date == selectedDate,
-                            locale = locale,
-                            rowIndex = weekIndex,
-                            columnIndex = columnIndex,
-                            onDaySelected = onDaySelected,
-                            modifier = Modifier.weight(1f),
-                        )
+                Column(
+                    modifier = Modifier.width(gridWidth),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(HeatmapCellGap),
+                    ) {
+                        CalendarWeekdays.forEach { weekday ->
+                            Text(
+                                text = weekday.getDisplayName(TextStyle.SHORT, locale),
+                                modifier = Modifier.weight(1f),
+                                color = scheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    weeks.forEachIndexed { weekIndex, week ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(HeatmapCellGap),
+                        ) {
+                            week.forEachIndexed { columnIndex, date ->
+                                if (YearMonth.from(date) != month) {
+                                    Spacer(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(MonthCellHeight),
+                                    )
+                                } else {
+                                    MonthHeatmapCell(
+                                        day = heatmapDay(date, historyByDate, maxUsage, today),
+                                        selected = date == selectedDate,
+                                        locale = locale,
+                                        rowIndex = weekIndex,
+                                        columnIndex = columnIndex,
+                                        onDaySelected = onDaySelected,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

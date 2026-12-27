@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -21,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,8 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.ankitgrai.kaizen.ui.components.roundedClickable
 import me.ankitgrai.kaizen.ui.theme.MotionTokens
-import me.ankitgrai.kaizen.ui.theme.chartAccentBarColor
-import me.ankitgrai.kaizen.ui.theme.chartMutedBarColor
+import me.ankitgrai.kaizen.ui.theme.chartAccentColor
+import me.ankitgrai.kaizen.ui.theme.chartMutedColor
 
 data class BarEntry(
     val id: String,
@@ -98,7 +98,7 @@ data class BarChartStyle(
             chartHeight = 112.dp,
             maxBarHeight = 76.dp,
             barWidth = 22.dp,
-            itemSpacing = 10.dp,
+            itemSpacing = 0.dp,
             labelGap = 10.dp,
         )
         val ReelMonth = BarChartStyle(
@@ -120,7 +120,7 @@ data class BarChartStyle(
             chartHeight = 176.dp,
             maxBarHeight = 120.dp,
             barWidth = 22.dp,
-            itemSpacing = 10.dp,
+            itemSpacing = 0.dp,
             labelGap = 8.dp,
         )
         val HistoryDays = BarChartStyle(
@@ -180,6 +180,8 @@ fun SelectableBarChart(
     }
 }
 
+private val MinChartTarget = 48.dp
+
 @Composable
 private fun StackedChart(
     entries: List<BarEntry>,
@@ -189,33 +191,86 @@ private fun StackedChart(
     maxValue: Float,
     modifier: Modifier,
 ) {
-    Row(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(style.chartHeight),
-        horizontalArrangement = Arrangement.spacedBy(style.itemSpacing),
-        verticalAlignment = Alignment.Bottom,
     ) {
-        entries.forEach { entry ->
-            StackedBar(entry, entry.id == selectedId, onSelected, style, maxValue)
+        val spacing = style.itemSpacing
+        val gapTotal = spacing * (entries.size - 1).coerceAtLeast(0)
+        val itemWidth = (maxWidth - gapTotal) / entries.size.coerceAtLeast(1)
+        val scrollable = itemWidth < MinChartTarget
+        val scrollState = rememberScrollState()
+        val selectedIndex = entries.indexOfFirst { it.id == selectedId }
+        val density = LocalDensity.current
+        val stridePx = with(density) { (MinChartTarget + spacing).toPx() }
+        val itemWidthPx = with(density) { MinChartTarget.toPx() }
+        val viewportPx = with(density) { maxWidth.toPx() }
+        if (scrollable) {
+            LaunchedEffect(
+                selectedId,
+                entries.size,
+                scrollState.maxValue,
+                stridePx,
+                viewportPx,
+            ) {
+                if (selectedIndex >= 0 && scrollState.maxValue > 0) {
+                    val target = (
+                        stridePx * selectedIndex -
+                            (viewportPx - itemWidthPx) / 2f
+                        ).toInt()
+                    scrollState.animateScrollTo(target.coerceIn(0, scrollState.maxValue))
+                }
+            }
+        }
+        val rowModifier = if (scrollable) {
+            Modifier
+                .fillMaxSize()
+                .horizontalScroll(scrollState)
+        } else {
+            Modifier.fillMaxSize()
+        }
+        Row(
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            entries.forEach { entry ->
+                val itemModifier = if (scrollable) {
+                    Modifier
+                        .width(MinChartTarget)
+                        .fillMaxHeight()
+                } else {
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                }
+                StackedBar(
+                    entry = entry,
+                    selected = entry.id == selectedId,
+                    onSelected = onSelected,
+                    style = style,
+                    maxValue = maxValue,
+                    modifier = itemModifier,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun RowScope.StackedBar(
+private fun StackedBar(
     entry: BarEntry,
     selected: Boolean,
     onSelected: ((String) -> Unit)?,
     style: BarChartStyle,
     maxValue: Float,
+    modifier: Modifier = Modifier,
 ) {
     val barHeight = barHeight(entry, style, maxValue)
     val clickable = onSelected != null && entry.clickable
     Column(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
+        modifier = modifier
             .then(
                 if (clickable) {
                     Modifier.roundedClickable(RoundedCornerShape(style.clickCorner)) {
@@ -289,9 +344,9 @@ private fun PlotChart(
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val itemWidth = if (style.equalWidthUpTo != null && entries.size <= style.equalWidthUpTo) {
-            maxWidth / entries.size.coerceAtLeast(1)
+            maxOf(maxWidth / entries.size.coerceAtLeast(1), MinChartTarget)
         } else {
-            style.fixedItemWidth
+            maxOf(style.fixedItemWidth, MinChartTarget)
         }
         val scrollState = rememberScrollState()
         val selectedIndex = entries.indexOfFirst { it.id == selectedId }
@@ -418,8 +473,8 @@ private fun barHeight(entry: BarEntry, style: BarChartStyle, maxValue: Float): D
 @Composable
 private fun barColor(selected: Boolean, palette: BarPalette): Color =
     when (palette) {
-        BarPalette.Muted -> chartMutedBarColor(MaterialTheme.colorScheme, selected)
-        BarPalette.Accent -> chartAccentBarColor(MaterialTheme.colorScheme, selected)
+        BarPalette.Muted -> chartMutedColor(MaterialTheme.colorScheme, selected)
+        BarPalette.Accent -> chartAccentColor(MaterialTheme.colorScheme, selected)
     }
 
 @Composable

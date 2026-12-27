@@ -205,6 +205,7 @@ class UsageRepository internal constructor(
         publishWidget: Boolean = true
     ): List<AppUsageInfo> {
         return withContext(Dispatchers.IO) {
+            var snapshotChanged = false
             val usage = refreshMutex.withLock {
                 val now = System.currentTimeMillis()
                 if (!force && snapshotReady && now - snapshotAt < SNAPSHOT_TTL_MS) {
@@ -303,9 +304,10 @@ class UsageRepository internal constructor(
                     .toList()
                 snapshotAt = now
                 snapshotReady = true
+                snapshotChanged = true
                 cachedToday
             }
-            if (publishWidget) {
+            if (publishWidget && snapshotChanged) {
                 onUsageChanged(appContext)
             }
             usage

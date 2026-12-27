@@ -48,7 +48,7 @@ Database version is 7. Migrations are hand-written in `KaizenDatabase.kt`. There
 
 ## Backups
 
-`data/backup` exports and imports a versioned JSON file (`kaizen-backup` version 1). A backup covers every Room table plus screen-time target, reel app selection, theme, and widget opacity. Import validates the whole file before replacing local data in one transaction, then applies settings and updates the UI/widgets. It does not change system permissions or the accessibility service. Bump `BACKUP_VERSION` and keep `BackupCodecTest` green if the format or database schema changes.
+`data/backup` exports and imports a versioned JSON file (`kaizen-backup` version 2; version 1 backups remain importable with the line graph default). A backup covers every Room table plus screen-time target, reel app selection, theme, widget opacity, and graph style. Import validates the whole file before replacing local data in one transaction, then applies settings and updates the UI/widgets. It does not change system permissions or the accessibility service. Bump `BACKUP_VERSION` and keep `BackupCodecTest` green if the format or database schema changes.
 
 ## Reels
 

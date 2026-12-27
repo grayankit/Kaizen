@@ -3,14 +3,18 @@ package me.ankitgrai.kaizen.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -156,7 +161,7 @@ private fun PeriodPickerContent(
                 today = today,
                 locale = locale,
                 onSelect = onSelect,
-                modifier = Modifier.padding(horizontal = 12.dp),
+                modifier = Modifier.padding(horizontal = 8.dp),
             )
             UsagePeriod.MONTH -> MonthPicker(
                 selected = selected,
@@ -211,55 +216,69 @@ private fun DayWeekPicker(
             onPrevious = { visible = visible.minusMonths(1) },
             onNext = { visible = visible.plusMonths(1) },
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 4.dp),
-        ) {
-            CalendarWeekdays.forEach { day ->
-                Text(
-                    text = day.getDisplayName(TextStyle.SHORT, locale),
-                    modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
-            }
-        }
-        monthGrid(visible).chunked(7).forEach { week ->
-            val highlighted = period == UsagePeriod.WEEK && sameWeek(week.first(), selected)
-            Row(
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val gridWidth = maxOf(maxWidth, MinDayCellWidth * 7)
+            val scrollState = rememberScrollState()
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 2.dp, vertical = 1.dp)
-                    .background(
-                        if (highlighted) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                        } else {
-                            Color.Transparent
-                        },
-                        RoundedCornerShape(22.dp),
-                    ),
-                verticalAlignment = Alignment.CenterVertically,
+                    .horizontalScroll(scrollState),
             ) {
-                week.forEach { date ->
-                    DayCell(
-                        date = date,
-                        inMonth = date.month == visible.month && date.year == visible.year,
-                        selected = date == selected,
-                        isToday = date == today,
-                        enabled = !date.isAfter(today),
-                        locale = locale,
-                        onClick = { onSelect(date) },
-                        modifier = Modifier.weight(1f),
-                    )
+                Column(modifier = Modifier.width(gridWidth)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp, bottom = 4.dp),
+                    ) {
+                        CalendarWeekdays.forEach { day ->
+                            Text(
+                                text = day.getDisplayName(TextStyle.SHORT, locale),
+                                modifier = Modifier.weight(1f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    monthGrid(visible).chunked(7).forEach { week ->
+                        val highlighted = period == UsagePeriod.WEEK && sameWeek(week.first(), selected)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 1.dp)
+                                .background(
+                                    if (highlighted) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                    RoundedCornerShape(22.dp),
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            week.forEach { date ->
+                                DayCell(
+                                    date = date,
+                                    inMonth = date.month == visible.month && date.year == visible.year,
+                                    selected = date == selected,
+                                    isToday = date == today,
+                                    enabled = !date.isAfter(today),
+                                    locale = locale,
+                                    onClick = { onSelect(date) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+private val MinDayCellWidth = 48.dp
 
 @Composable
 private fun MonthPicker(
@@ -335,7 +354,9 @@ private fun PickerHeader(
         )
         Text(
             text = title,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,

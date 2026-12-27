@@ -40,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,11 +71,12 @@ import me.ankitgrai.kaizen.ui.components.KaizenPullToRefresh
 import me.ankitgrai.kaizen.ui.components.ReelCountCard
 import me.ankitgrai.kaizen.ui.components.rememberToday
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
-import me.ankitgrai.kaizen.ui.design.BarEntry
 import me.ankitgrai.kaizen.ui.design.CenteredProgress
+import me.ankitgrai.kaizen.ui.design.LineChartStyle
+import me.ankitgrai.kaizen.ui.design.LineEntry
 import me.ankitgrai.kaizen.ui.design.MostUsedApps
 import me.ankitgrai.kaizen.ui.design.PromptMessage
-import me.ankitgrai.kaizen.ui.design.SelectableBarChart
+import me.ankitgrai.kaizen.ui.design.SelectableUsageChart
 import me.ankitgrai.kaizen.ui.design.tabScreenPadding
 import me.ankitgrai.kaizen.ui.theme.MotionTokens
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
@@ -182,6 +185,7 @@ fun OverviewContent(
             ) {
                 Text(
                     text = greetingForHour(LocalTime.now().hour),
+                    modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold,
@@ -230,6 +234,7 @@ fun OverviewContent(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Most used",
+                    modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
@@ -420,6 +425,7 @@ fun WeeklyUsageCard(
             ) {
                 Text(
                     text = "This week",
+                    modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -434,14 +440,14 @@ fun WeeklyUsageCard(
                     isError = true,
                 )
                 else -> {
-                    SelectableBarChart(
+                    SelectableUsageChart(
                         entries = week.map { day ->
                             val future = day.date.isAfter(today)
-                            BarEntry(
+                            LineEntry(
                                 id = day.date.toString(),
                                 label = day.date.formatWeekdayNarrow(locale),
                                 value = day.totalUsageMillis.toFloat(),
-                                showBar = day.recorded && day.totalUsageMillis > 0L,
+                                available = day.recorded && !future,
                                 clickable = !future,
                                 contentDescription = when {
                                     future -> "${day.date.dayOfWeek.name}, No usage yet"
@@ -452,7 +458,8 @@ fun WeeklyUsageCard(
                         },
                         selectedId = selectedDay.date.toString(),
                         onSelected = { onDaySelected(LocalDate.parse(it)) },
-                        style = BarChartStyle.OverviewWeek,
+                        lineStyle = LineChartStyle.OverviewWeek,
+                        barStyle = BarChartStyle.OverviewWeek,
                     )
 
                     Text(

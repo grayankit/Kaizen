@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -336,6 +337,7 @@ fun ManageCategoriesScreen(
                     ) {
                         Text(
                             text = "Categories",
+                            modifier = Modifier.semantics { heading() },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = scheme.onBackground,
@@ -585,6 +587,7 @@ private fun AppCategoryManagementRow(
                 initials = initials,
                 color = color,
                 size = 42.dp,
+                backgroundColor = scheme.surfaceVariant,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(

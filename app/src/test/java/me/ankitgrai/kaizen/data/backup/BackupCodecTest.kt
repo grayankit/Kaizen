@@ -9,6 +9,7 @@ import me.ankitgrai.kaizen.data.local.HourlyAppUsageEntity
 import me.ankitgrai.kaizen.data.local.HourlyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.ReelHourEntity
 import me.ankitgrai.kaizen.data.local.ReelSessionEntity
+import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -56,6 +57,7 @@ class BackupCodecTest {
             themeMode = "dark",
             oled = false,
             widgetOpacityPercent = 75,
+            graphStyle = "bar",
         ),
     )
 
@@ -81,6 +83,18 @@ class BackupCodecTest {
     }
 
     @Test
+    fun importsVersionOneBackupsWithLineDefault() {
+        val encoded = BackupCodec.encode(sampleBackup())
+        val json = JsonParser.parseString(encoded).asJsonObject
+        json.addProperty("version", 1)
+        json.getAsJsonObject("settings").remove("graphStyle")
+
+        val decoded = BackupCodec.decode(json.toString())
+
+        assertEquals("line", decoded.settings.graphStyle)
+    }
+
+    @Test
     fun summaryCountsStoredData() {
         val summary = sampleBackup().summary
 
@@ -102,7 +116,7 @@ class BackupCodecTest {
         }
 
         val newer = assertThrows(BackupException::class.java) {
-            BackupCodec.decode("""{"format":"kaizen-backup","version":2}""")
+            BackupCodec.decode("""{"format":"kaizen-backup","version":3}""")
         }
         assertEquals(
             "This backup was created by a newer version of Kaizen and can't be imported.",
@@ -207,6 +221,7 @@ class BackupCodecTest {
             original.settings.copy(themeMode = "unknown"),
             original.settings.copy(widgetOpacityPercent = -1),
             original.settings.copy(widgetOpacityPercent = 101),
+            original.settings.copy(graphStyle = "unknown"),
         )
 
         invalidSettings.forEach { settings ->

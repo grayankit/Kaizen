@@ -37,11 +37,9 @@ import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
 import me.ankitgrai.kaizen.settings.formatScreenTimeTarget
 import me.ankitgrai.kaizen.settings.snapTargetMinutes
-import me.ankitgrai.kaizen.ui.components.AppIcon
 import me.ankitgrai.kaizen.ui.components.roundedClickable
 import me.ankitgrai.kaizen.ui.design.SelectableChip
 import me.ankitgrai.kaizen.ui.design.SettingsActionRow
-import me.ankitgrai.kaizen.ui.design.SettingsSwitchRow
 import me.ankitgrai.kaizen.ui.theme.AppThemeId
 import me.ankitgrai.kaizen.ui.theme.ThemeMode
 import me.ankitgrai.kaizen.widget.WidgetSettings
@@ -246,19 +244,6 @@ internal fun ThemeModeRow(
 }
 
 @Composable
-internal fun OledRow(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    SettingsSwitchRow(
-        title = "OLED black",
-        subtitle = "Pure black background in dark mode",
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-    )
-}
-
-@Composable
 internal fun ThemeOptionRow(
     theme: AppThemeId,
     selected: Boolean,
@@ -341,32 +326,6 @@ internal fun ScreenTimeTargetDialog(
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        },
-    )
-}
-
-@Composable
-internal fun ReelAppRow(
-    label: String,
-    packageName: String,
-    showPackage: Boolean,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    SettingsSwitchRow(
-        title = label,
-        subtitle = if (showPackage) packageName else null,
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        compactSubtitle = true,
-        leading = {
-            AppIcon(
-                packageName = packageName,
-                initials = label.firstOrNull()?.uppercase() ?: "?",
-                color = scheme.primary,
-                size = 40.dp,
-            )
         },
     )
 }

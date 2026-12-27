@@ -15,6 +15,8 @@ import me.ankitgrai.kaizen.data.local.HourlyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.KaizenDatabase
 import me.ankitgrai.kaizen.data.local.ReelHourEntity
 import me.ankitgrai.kaizen.data.local.ReelSessionEntity
+import me.ankitgrai.kaizen.settings.GraphSettings
+import me.ankitgrai.kaizen.settings.GraphStyle
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
 import me.ankitgrai.kaizen.ui.theme.AppThemeId
 import me.ankitgrai.kaizen.ui.theme.ThemeMode
@@ -146,6 +148,7 @@ class BackupRepository(context: Context) {
             themeMode = theme.mode.storageKey,
             oled = theme.oled,
             widgetOpacityPercent = WidgetSettings.readOpacityPercent(appContext),
+            graphStyle = GraphSettings.readStyle(appContext).storageKey,
         )
     }
 
@@ -165,6 +168,7 @@ class BackupRepository(context: Context) {
             ),
         )
         WidgetSettings.writeOpacityPercent(appContext, settings.widgetOpacityPercent)
+        GraphSettings.writeStoredStyle(appContext, GraphStyle.fromKey(settings.graphStyle))
     }
 
     private data class BackupData(

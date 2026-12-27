@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,15 +25,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.ankitgrai.kaizen.data.backup.BackupRepository
+import me.ankitgrai.kaizen.data.reel.ReelAppChoice
 import me.ankitgrai.kaizen.data.reel.ReelApps
 import me.ankitgrai.kaizen.data.reel.ReelSetup
+import me.ankitgrai.kaizen.settings.GraphSettings
+import me.ankitgrai.kaizen.settings.GraphStyle
+import me.ankitgrai.kaizen.settings.LocalGraphSettings
 import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
 import me.ankitgrai.kaizen.ui.design.BackTopBar
@@ -52,6 +60,7 @@ enum class SettingsPage {
     ScreenTime,
     Reels,
     Appearance,
+    Graph,
     Widgets,
     Backup,
 }
@@ -66,13 +75,14 @@ fun SettingsScreen(
 ) {
     val settings = LocalThemeSettings.current ?: return
     val screenTime = LocalScreenTimeSettings.current
+    val graphSettings = LocalGraphSettings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var showTargetDialog by remember { mutableStateOf(false) }
     var widgetOpacity by remember { mutableIntStateOf(WidgetSettings.readOpacityPercent(context)) }
     var serviceOn by remember { mutableStateOf(ReelSetup.isEnabled(context)) }
-    var reelChoices by remember { mutableStateOf(ReelApps.installedChoices(context)) }
+    var reelChoices by remember { mutableStateOf<List<ReelAppChoice>>(emptyList()) }
     var backupDialog by remember { mutableStateOf<BackupDialogState?>(null) }
     var backupBusy by remember { mutableStateOf(false) }
     val backupRepository = remember(context) { BackupRepository(context) }
@@ -128,12 +138,16 @@ fun SettingsScreen(
         }
     }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    LaunchedEffect(lifecycleState) {
+        if (lifecycleState != Lifecycle.State.RESUMED) return@LaunchedEffect
         serviceOn = ReelSetup.isEnabled(context)
-        val choices = ReelApps.installedChoices(context)
+        usageViewModel.refresh()
+        val choices = withContext(Dispatchers.IO) {
+            ReelApps.installedChoices(context)
+        }
         reelChoices = choices
         screenTime?.syncReelApps(choices.map { it.packageName }.toSet())
-        usageViewModel.refresh()
         usageViewModel.refreshReel(screenTime?.reelApps ?: emptySet())
     }
 
@@ -142,6 +156,7 @@ fun SettingsScreen(
         SettingsPage.ScreenTime -> "Screen time"
         SettingsPage.Reels -> "Reel counter"
         SettingsPage.Appearance -> "Appearance"
+        SettingsPage.Graph -> "Graph"
         SettingsPage.Widgets -> "Widgets"
         SettingsPage.Backup -> "Backup & restore"
     }
@@ -173,6 +188,7 @@ fun SettingsScreen(
                         serviceOn = serviceOn,
                         themeLabel = settings.themeId.label,
                         modeLabel = settings.mode.label,
+                        graphStyle = graphSettings?.style ?: GraphStyle.Line,
                         widgetOpacity = widgetOpacity,
                         onOpen = onOpenPage,
                     )
@@ -211,6 +227,11 @@ fun SettingsScreen(
                         onTheme = settings::selectTheme,
                         onMode = settings::selectMode,
                         onOled = settings::selectOled,
+                    )
+                    SettingsPage.Graph -> GraphPage(
+                        query = query,
+                        style = graphSettings?.style ?: GraphStyle.Line,
+                        onStyle = { style -> graphSettings?.selectStyle(style) },
                     )
                     SettingsPage.Widgets -> WidgetsPage(
                         query = query,
@@ -255,6 +276,7 @@ fun SettingsScreen(
                             backupRepository.importBackup(pending)
                             settings.syncFromStore()
                             screenTime?.syncFromStore()
+                            graphSettings?.syncFromStore()
                             widgetOpacity = WidgetSettings.readOpacityPercent(context)
                             WidgetUpdater.publishAppearance(context)
                             WidgetUpdater.publish(context)
@@ -296,9 +318,11 @@ private fun SettingsScreenPreview() {
     val context = LocalContext.current
     val themeSettings = remember { ThemeSettings(context) }
     val screenTimeSettings = remember { ScreenTimeSettings(context) }
+    val graphSettings = remember { GraphSettings(context) }
     CompositionLocalProvider(
         LocalThemeSettings provides themeSettings,
         LocalScreenTimeSettings provides screenTimeSettings,
+        LocalGraphSettings provides graphSettings,
     ) {
         KaizenTheme(dynamicColor = false) {
             SettingsScreen(onBack = {})

@@ -9,8 +9,9 @@ import me.ankitgrai.kaizen.domain.formatHourRange
 import me.ankitgrai.kaizen.domain.hourTickLabel
 import me.ankitgrai.kaizen.domain.isFutureHour
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
-import me.ankitgrai.kaizen.ui.design.BarEntry
-import me.ankitgrai.kaizen.ui.design.SelectableBarChart
+import me.ankitgrai.kaizen.ui.design.LineChartStyle
+import me.ankitgrai.kaizen.ui.design.LineEntry
+import me.ankitgrai.kaizen.ui.design.SelectableUsageChart
 import me.ankitgrai.kaizen.ui.design.UsageDetailCard
 
 @Composable
@@ -23,11 +24,11 @@ fun HourlyUsageChart(
     valueDescription: (Long) -> String = { formatDuration(it) },
 ) {
     val locale = LocalLocale.current.platformLocale
-    SelectableBarChart(
+    SelectableUsageChart(
         entries = (0..23).map { hour ->
             val usage = usageByHour[hour] ?: 0L
             val future = isFutureHour(date, hour, today)
-            BarEntry(
+            LineEntry(
                 id = hour.toString(),
                 label = if (hour % 3 == 0 || hour == selectedHour) {
                     hourTickLabel(hour, locale)
@@ -35,7 +36,7 @@ fun HourlyUsageChart(
                     ""
                 },
                 value = usage.toFloat(),
-                showBar = !future && usage > 0L,
+                available = !future,
                 clickable = !future,
                 contentDescription = buildString {
                     append(formatHourRange(hour, locale))
@@ -46,7 +47,8 @@ fun HourlyUsageChart(
         },
         selectedId = selectedHour.toString(),
         onSelected = { onHourSelected(it.toInt()) },
-        style = BarChartStyle.HistoryHours,
+        lineStyle = LineChartStyle.History,
+        barStyle = BarChartStyle.HistoryHours,
     )
 }
 

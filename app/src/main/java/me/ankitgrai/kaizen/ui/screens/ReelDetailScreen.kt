@@ -25,6 +25,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.font.FontWeight
@@ -52,8 +54,9 @@ import me.ankitgrai.kaizen.ui.components.rememberToday
 import me.ankitgrai.kaizen.ui.components.ReelAppCountList
 import me.ankitgrai.kaizen.ui.design.BackTopBar
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
-import me.ankitgrai.kaizen.ui.design.BarEntry
-import me.ankitgrai.kaizen.ui.design.SelectableBarChart
+import me.ankitgrai.kaizen.ui.design.LineChartStyle
+import me.ankitgrai.kaizen.ui.design.LineEntry
+import me.ankitgrai.kaizen.ui.design.SelectableUsageChart
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 import me.ankitgrai.kaizen.viewmodel.UsageViewModel
 
@@ -156,7 +159,7 @@ fun ReelDetailScreen(
                     }
                 }
             } else if (countingEnabled || periodHistory > 0) {
-                ReelBarChart(
+                ReelTrendChart(
                     days = chartDays.map { date ->
                         DailyReelCount(
                             date = date,
@@ -252,6 +255,7 @@ private fun ReelAppsCard(
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
                 text = "By app",
+                modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -333,6 +337,7 @@ private fun ReelHourChart(
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
                 text = "Reels by hour",
+                modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -378,7 +383,7 @@ private fun ReelHourChart(
 }
 
 @Composable
-private fun ReelBarChart(
+private fun ReelTrendChart(
     days: List<DailyReelCount>,
     title: String,
     period: UsagePeriod,
@@ -402,6 +407,7 @@ private fun ReelBarChart(
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
                 text = title,
+                modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -415,15 +421,15 @@ private fun ReelBarChart(
                 return@Column
             }
             Spacer(modifier = Modifier.height(16.dp))
-            SelectableBarChart(
+            SelectableUsageChart(
                 entries = days.map { day ->
                     val future = day.date.isAfter(today)
-                    val selectedBar = day.date == selected?.date
-                    BarEntry(
+                    val selectedDay = day.date == selected?.date
+                    LineEntry(
                         id = day.date.toString(),
-                        label = reelBarLabel(day.date, period, selectedBar, locale),
+                        label = reelLineLabel(day.date, period, selectedDay, locale),
                         value = if (future) 0f else day.count.toFloat(),
-                        showBar = !future && day.count > 0,
+                        available = !future,
                         clickable = !future,
                         valueLabel = if (!future && period == UsagePeriod.WEEK && day.count > 0) {
                             day.count.toString()
@@ -435,7 +441,8 @@ private fun ReelBarChart(
                 },
                 selectedId = selected?.date?.toString(),
                 onSelected = { onDaySelected(LocalDate.parse(it)) },
-                style = if (period == UsagePeriod.MONTH) {
+                lineStyle = LineChartStyle.Reels,
+                barStyle = if (period == UsagePeriod.MONTH) {
                     BarChartStyle.ReelMonth
                 } else {
                     BarChartStyle.ReelWeek
@@ -471,7 +478,7 @@ private fun ReelBarChart(
     }
 }
 
-private fun reelBarLabel(
+private fun reelLineLabel(
     date: LocalDate,
     period: UsagePeriod,
     selected: Boolean,

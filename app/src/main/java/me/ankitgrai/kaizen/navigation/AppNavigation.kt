@@ -1,8 +1,11 @@
 package me.ankitgrai.kaizen.navigation
 
-import android.app.Activity
+import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -12,8 +15,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,14 +28,24 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -41,9 +57,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
@@ -64,6 +81,8 @@ import me.ankitgrai.kaizen.ui.components.CurrentScreen
 import me.ankitgrai.kaizen.ui.components.FloatingNavigationBar
 import me.ankitgrai.kaizen.ui.components.floatingNavBarBottomSpace
 import me.ankitgrai.kaizen.ui.design.LocalTabBarClearance
+import me.ankitgrai.kaizen.ui.design.WindowWidthClass
+import me.ankitgrai.kaizen.ui.design.windowWidthClassFor
 import me.ankitgrai.kaizen.ui.screens.AppDetailsScreen
 import me.ankitgrai.kaizen.ui.screens.AppsScreen
 import me.ankitgrai.kaizen.ui.screens.HistoryScreen
@@ -86,6 +105,7 @@ private object Routes {
     const val SETTINGS_SCREEN_TIME = "settings/screen_time"
     const val SETTINGS_REELS = "settings/reels"
     const val SETTINGS_APPEARANCE = "settings/appearance"
+    const val SETTINGS_GRAPH = "settings/graph"
     const val SETTINGS_WIDGETS = "settings/widgets"
     const val SETTINGS_BACKUP = "settings/backup"
     const val REELS = "reels"
@@ -96,6 +116,7 @@ private object Routes {
         SettingsPage.ScreenTime -> SETTINGS_SCREEN_TIME
         SettingsPage.Reels -> SETTINGS_REELS
         SettingsPage.Appearance -> SETTINGS_APPEARANCE
+        SettingsPage.Graph -> SETTINGS_GRAPH
         SettingsPage.Widgets -> SETTINGS_WIDGETS
         SettingsPage.Backup -> SETTINGS_BACKUP
     }
@@ -110,7 +131,7 @@ fun AppNavigation(
     val usageViewModel: UsageViewModel = viewModel()
     var splashFinished by rememberSaveable { mutableStateOf(false) }
     val darkBackground = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    SystemBarAppearance(useDarkIcons = !darkBackground)
+    SystemBarAppearance(darkBackground = darkBackground)
     val openTab: (CurrentScreen) -> Unit = { destination ->
         val route = when (destination) {
             CurrentScreen.Overview -> Routes.OVERVIEW
@@ -176,7 +197,7 @@ fun AppNavigation(
                     )
                 }
                 composable(Routes.OVERVIEW) {
-                    ScreenSurface {
+                    ScreenSurface(centerContent = false) {
                         TabDestination(CurrentScreen.Overview, openTab) {
                             OverviewScreen(
                                 usageViewModel = usageViewModel,
@@ -218,6 +239,7 @@ fun AppNavigation(
                     Routes.SETTINGS_SCREEN_TIME to SettingsPage.ScreenTime,
                     Routes.SETTINGS_REELS to SettingsPage.Reels,
                     Routes.SETTINGS_APPEARANCE to SettingsPage.Appearance,
+                    Routes.SETTINGS_GRAPH to SettingsPage.Graph,
                     Routes.SETTINGS_WIDGETS to SettingsPage.Widgets,
                     Routes.SETTINGS_BACKUP to SettingsPage.Backup,
                 )) {
@@ -248,7 +270,7 @@ fun AppNavigation(
                     }
                 }
                 composable(Routes.APPS) {
-                    ScreenSurface {
+                    ScreenSurface(centerContent = false) {
                         TabDestination(CurrentScreen.Apps, openTab) {
                             AppsScreen(
                                 usageViewModel = usageViewModel,
@@ -284,7 +306,7 @@ fun AppNavigation(
                     }
                 }
                 composable(Routes.HISTORY) {
-                    ScreenSurface {
+                    ScreenSurface(centerContent = false) {
                         TabDestination(CurrentScreen.History, openTab) {
                             HistoryScreen(
                                 usageViewModel = usageViewModel,
@@ -303,20 +325,41 @@ fun AppNavigation(
 }
 
 @Composable
-private fun SystemBarAppearance(useDarkIcons: Boolean) {
+private fun SystemBarAppearance(darkBackground: Boolean) {
     val view = LocalView.current
     if (view.isInEditMode) return
+    val activity = view.context as? ComponentActivity ?: return
     SideEffect {
-        val window = (view.context as? Activity)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = useDarkIcons
-            isAppearanceLightNavigationBars = useDarkIcons
-        }
+        val statusStyle = SystemBarStyle.auto(
+            AndroidColor.TRANSPARENT,
+            AndroidColor.TRANSPARENT,
+        ) { _ -> darkBackground }
+        val navigationStyle = SystemBarStyle.auto(
+            AndroidColor.argb(0xe6, 0xff, 0xff, 0xff),
+            AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b),
+        ) { _ -> darkBackground }
+        activity.enableEdgeToEdge(
+            statusBarStyle = statusStyle,
+            navigationBarStyle = navigationStyle,
+        )
     }
 }
 
 @Composable
 private fun TabDestination(
+    selected: CurrentScreen,
+    onScreenSelected: (CurrentScreen) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    when (windowWidthClassFor(LocalConfiguration.current.screenWidthDp)) {
+        WindowWidthClass.Compact -> CompactTabDestination(selected, onScreenSelected, content)
+        WindowWidthClass.Medium,
+        WindowWidthClass.Expanded -> ExpandedTabDestination(selected, onScreenSelected, content)
+    }
+}
+
+@Composable
+private fun CompactTabDestination(
     selected: CurrentScreen,
     onScreenSelected: (CurrentScreen) -> Unit,
     content: @Composable () -> Unit,
@@ -352,6 +395,68 @@ private fun TabDestination(
                         .navigationBarsPadding()
                         .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedTabDestination(
+    selected: CurrentScreen,
+    onScreenSelected: (CurrentScreen) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val navBars = WindowInsets.navigationBars
+        .asPaddingValues()
+        .calculateBottomPadding()
+    CompositionLocalProvider(LocalTabBarClearance provides navBars + 24.dp) {
+        Row(Modifier.fillMaxSize()) {
+            NavigationRail(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .navigationBarsPadding(),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                windowInsets = WindowInsets(0.dp),
+            ) {
+                CurrentScreen.entries.forEach { screen ->
+                    val (label, icon) = when (screen) {
+                        CurrentScreen.Overview -> "Overview" to Icons.Outlined.Dashboard
+                        CurrentScreen.Apps -> "Apps" to Icons.Outlined.Apps
+                        CurrentScreen.History -> "History" to Icons.Outlined.History
+                    }
+                    NavigationRailItem(
+                        selected = selected == screen,
+                        onClick = { onScreenSelected(screen) },
+                        icon = {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = label,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
+                        },
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 840.dp)
+                        .fillMaxSize(),
+                ) {
+                    content()
+                }
             }
         }
     }
@@ -485,13 +590,31 @@ private fun NavigationEvent.scaledForPreview(): NavigationEvent = NavigationEven
 // Screens are transparent, so each destination paints its own opaque background to
 // stay solid while it slides over the previous page.
 @Composable
-private fun ScreenSurface(content: @Composable () -> Unit) {
+private fun ScreenSurface(
+    centerContent: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     Box(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        content()
+        if (centerContent) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 840.dp)
+                        .fillMaxSize(),
+                ) {
+                    content()
+                }
+            }
+        } else {
+            content()
+        }
     }
 }
 

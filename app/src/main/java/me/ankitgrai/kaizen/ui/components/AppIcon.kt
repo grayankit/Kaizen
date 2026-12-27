@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import me.ankitgrai.kaizen.ui.theme.ensureContrast
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -58,6 +59,7 @@ fun AppIcon(
     initials: String,
     color: Color,
     size: Dp = 44.dp,
+    backgroundColor: Color = MaterialTheme.colorScheme.background,
 ) {
     val context = LocalContext.current
 
@@ -98,14 +100,14 @@ fun AppIcon(
             val image = remember(bitmap) { bitmap.asImageBitmap() }
             Image(
                 bitmap = image,
-                contentDescription = "$initials app icon",
+                contentDescription = null,
                 modifier = Modifier.size(size),
                 contentScale = ContentScale.Fit
             )
         } else {
             Text(
                 text = initials,
-                color = color,
+                color = ensureContrast(color, backgroundColor, 4.5f),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
             )

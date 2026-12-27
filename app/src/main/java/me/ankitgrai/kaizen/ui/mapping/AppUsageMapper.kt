@@ -9,7 +9,7 @@ import me.ankitgrai.kaizen.domain.formatUsageDuration
 import me.ankitgrai.kaizen.domain.initials
 import me.ankitgrai.kaizen.ui.components.AppUsage
 
-private val fallbackColors = listOf(
+internal val appFallbackPalette = listOf(
     Color(0xFFFF8178),
     Color(0xFFC49BFF),
     Color(0xFF8CB8FF),
@@ -18,7 +18,7 @@ private val fallbackColors = listOf(
 )
 
 fun appFallbackColor(packageName: String): Color =
-    fallbackColors[(packageName.hashCode() and Int.MAX_VALUE) % fallbackColors.size]
+    appFallbackPalette[(packageName.hashCode() and Int.MAX_VALUE) % appFallbackPalette.size]
 
 fun AppUsageInfo.toAppUsage(
     totalDailyUsage: Long,

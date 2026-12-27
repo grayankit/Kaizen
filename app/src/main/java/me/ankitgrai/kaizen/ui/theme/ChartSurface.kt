@@ -61,14 +61,14 @@ fun chartSelectedColor(scheme: ColorScheme): Color {
     return ensureContrast(scheme.primary, card, CHART_SELECTED_CONTRAST)
 }
 
-fun chartMutedBarColor(scheme: ColorScheme, selected: Boolean): Color {
+fun chartMutedColor(scheme: ColorScheme, selected: Boolean): Color {
     val card = chartSurfaceColor(scheme)
     if (selected) return chartSelectedColor(scheme)
     val base = lerp(card, scheme.onSurfaceVariant, 0.58f)
     return ensureContrast(base, card, CHART_MIN_NON_TEXT_CONTRAST)
 }
 
-fun chartAccentBarColor(scheme: ColorScheme, selected: Boolean): Color {
+fun chartAccentColor(scheme: ColorScheme, selected: Boolean): Color {
     val card = chartSurfaceColor(scheme)
     if (selected) return chartSelectedColor(scheme)
     val base = lerp(card, scheme.primary, 0.72f)
@@ -80,6 +80,12 @@ fun chartUsageTrackColor(scheme: ColorScheme): Color {
     val base = lerp(card, scheme.outline, 0.85f)
     return ensureContrast(base, card, CHART_MIN_NON_TEXT_CONTRAST)
 }
+
+fun appAccentColor(
+    scheme: ColorScheme,
+    seed: Color,
+    minimum: Float = CHART_MIN_NON_TEXT_CONTRAST,
+): Color = ensureContrast(seed, chartSurfaceColor(scheme), minimum)
 
 fun ringTrackColor(scheme: ColorScheme): Color =
     lerp(scheme.background, scheme.primary, 0.24f)
