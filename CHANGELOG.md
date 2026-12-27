@@ -2,6 +2,25 @@
 
 All notable changes to Kaizen are documented here. Each GitHub release uses the section for its tag as the release notes.
 
+## [0.4.1] - 2026-12-27
+
+### Added
+- Adaptive layouts for tablets and foldables: a navigation rail on medium and expanded widths and centered content with an 840dp max width.
+- Line graphs for day, week, and month usage with selectable points and horizontal scrolling.
+- Settings → Graph chart style with Line/Bar preview cards, Line as the default, persisted preference, and backup support.
+- Unit tests for width breakpoints, graph style defaults, and fallback app accent contrast.
+
+### Changed
+- Restored 48dp minimum touch targets for chart bars, the month heatmap, and the period picker.
+- Added edge-to-edge handling and app-theme-aware system bars across API 29+.
+- Improved accessibility semantics for switches, search fields, headings, and decorative icons.
+- Cached installed-app scans, skipped widget updates for unchanged usage snapshots, and moved Reel app discovery off the main thread.
+- Removed unused template colors, dead settings rows, and duplicate Compose dependencies.
+- Bumped the backup format to version 2 with graph style; version 1 backups remain importable with Line as the default.
+
+### Fixed
+- Enforced contrast for fallback app accents and initials in light and dark themes.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added
