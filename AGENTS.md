@@ -44,11 +44,15 @@ Weeks start Monday (`domain/UsageCalendar.kt`). Launchers and `NON_SCREEN_TIME` 
 
 ## Room
 
-Database version is 7. Migrations are hand-written in `KaizenDatabase.kt`. There is no destructive fallback and `exportSchema = false`. A version bump without a new `Migration` crashes existing installs.
+Database version is 8. Migrations are hand-written in `KaizenDatabase.kt`. There is no destructive fallback and `exportSchema = false`. A version bump without a new `Migration` crashes existing installs. `daily_device_metrics` stores per-day unlock counts and first pickup minute reconstructed from `SCREEN_INTERACTIVE` events.
 
 ## Backups
 
-`data/backup` exports and imports a versioned JSON file (`kaizen-backup` version 2; version 1 backups remain importable with the line graph default). A backup covers every Room table plus screen-time target, reel app selection, theme, widget opacity, and graph style. Import validates the whole file before replacing local data in one transaction, then applies settings and updates the UI/widgets. It does not change system permissions or the accessibility service. Bump `BACKUP_VERSION` and keep `BackupCodecTest` green if the format or database schema changes.
+`data/backup` exports and imports a versioned JSON file (`kaizen-backup` version 3; version 1 and 2 backups remain importable with defaults for new settings). A backup covers every Room table plus screen-time target, reel app selection, theme, widget opacity, graph style, category goals, and local alert settings (alerts are off by default). Import validates the whole file before replacing local data in one transaction, then applies settings and updates the UI/widgets. It does not change system permissions or the accessibility service. Bump `BACKUP_VERSION` and keep `BackupCodecTest` green if the format or database schema changes. Settings → Backup & restore also exports a ZIP of per-table CSV files (`data/export/CsvExport.kt`) for spreadsheets; CSV export stays local.
+
+## Goals and alerts
+
+Category goals are optional per-day minute targets stored in `kaizen_goals` SharedPreferences (`settings/GoalSettings.kt`), with progress on Overview. Opt-in local goal alerts (`alerts/GoalAlerts.kt`) use WorkManager (30-minute periodic + immediate checks) and `NotificationManagerCompat` on a low-importance silent channel to remind once per day per threshold: screen-time target, category goals, and a configurable reel swipe target. `POST_NOTIFICATIONS` is requested on Android 13+; there is still no `INTERNET` permission. Never make alerts judgmental or network-based.
 
 ## Reels
 

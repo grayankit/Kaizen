@@ -2,6 +2,27 @@
 
 All notable changes to Kaizen are documented here. Each GitHub release uses the section for its tag as the release notes.
 
+## [0.4.2] - 2026-12-28
+
+### Added
+- Opt-in local goal alerts for the screen-time target, category goals, and a configurable reel swipe target, with quiet once-per-day notifications.
+- Per-category daily goals with Overview progress, goal editing, and Undo when removing a goal.
+- Daily pickup metrics on Overview (unlocks today, first pickup time, and average over recorded days), backed by Room version 8 with migration 7→8.
+- Settings → Backup & restore CSV export: a ZIP of per-table CSV files for spreadsheets.
+- Backup format version 3 covering device metrics, category goals, and alert settings; version 1 and 2 backups remain importable.
+
+### Changed
+- Reordered Overview to keep Reels near the top with compact Pickups and Category goals cards; Edit on Category goals opens goal settings directly.
+- Settings shows effective alert status (`On`, `Off`, or `Needs permission`), disables OLED black outside dark mode, and uses continuous snapping sliders.
+- Trimmed verbose helper copy across Overview, Apps, History, Settings, dialogs, widgets, and notifications.
+- Large-text Pickups labels stack cleanly, and average labels show recorded-day coverage.
+
+### Fixed
+- Reel counting now excludes YouTube Music and YouTube Kids, including stored selections.
+- Category goal progress bars expose descriptive semantics and an explicit Goal reached state.
+- Denied notification permission now shows recovery feedback with an Open settings action.
+- Goal and alert durations omit zero minutes, and removing a category goal can be undone.
+
 ## [0.4.1] - 2026-12-27
 
 ### Added
