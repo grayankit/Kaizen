@@ -14,9 +14,12 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import me.ankitgrai.kaizen.data.backup.BackupFile
 import me.ankitgrai.kaizen.data.backup.BackupSummary
+import me.ankitgrai.kaizen.data.export.CsvExportSummary
 
 internal sealed interface BackupDialogState {
     data class ExportSuccess(val summary: BackupSummary) : BackupDialogState
+
+    data class CsvExportSuccess(val summary: CsvExportSummary) : BackupDialogState
 
     data class ImportConfirm(val backup: BackupFile) : BackupDialogState
 
@@ -47,7 +50,26 @@ internal fun BackupDialog(
             title = { Text("Backup exported") },
             text = {
                 Text(
-                    "Saved ${summaryLine(state.summary)} to the selected file, along with app settings."
+                    "Saved ${summaryLine(state.summary)} and app settings."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onDismiss) {
+                    Text("Done")
+                }
+            },
+        )
+        is BackupDialogState.CsvExportSuccess -> AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text("CSV exported") },
+            text = {
+                val days = if (state.summary.trackedDays == 1) {
+                    "1 tracked day"
+                } else {
+                    "${state.summary.trackedDays} tracked days"
+                }
+                Text(
+                    "Saved ${state.summary.tableCount} CSV tables for $days."
                 )
             },
             confirmButton = {
@@ -65,13 +87,13 @@ internal fun BackupDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             if (backupDate != null) {
-                                "Backup from $backupDate contains ${summaryLine(state.backup.summary)}, along with app settings."
+                                "Backup from $backupDate: ${summaryLine(state.backup.summary)} and app settings."
                             } else {
-                                "This backup contains ${summaryLine(state.backup.summary)}, along with app settings."
+                                "Contains ${summaryLine(state.backup.summary)} and app settings."
                             }
                         )
                         Text(
-                            "Importing replaces all local usage history, reel counts, categories, and app settings on this device. System permissions and the accessibility service aren't changed.",
+                            "Replaces all local data. Permissions and accessibility aren't changed.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -94,7 +116,7 @@ internal fun BackupDialog(
             title = { Text("Backup imported") },
             text = {
                 Text(
-                    "Restored ${summaryLine(state.summary)} and app settings to this device."
+                    "Restored ${summaryLine(state.summary)} and app settings."
                 )
             },
             confirmButton = {

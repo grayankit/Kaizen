@@ -8,6 +8,7 @@ import java.time.LocalDate
 import me.ankitgrai.kaizen.data.local.AppCategoryOverrideEntity
 import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
 import me.ankitgrai.kaizen.data.local.DailyAppUsageEntity
+import me.ankitgrai.kaizen.data.local.DailyDeviceMetricsEntity
 import me.ankitgrai.kaizen.data.local.DailyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.HourlyAppCoverageEntity
 import me.ankitgrai.kaizen.data.local.HourlyAppUsageEntity
@@ -15,8 +16,12 @@ import me.ankitgrai.kaizen.data.local.HourlyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.ReelHourEntity
 import me.ankitgrai.kaizen.data.local.ReelSessionEntity
 import me.ankitgrai.kaizen.domain.AppCategory
+import me.ankitgrai.kaizen.settings.GoalAlertSettings
+import me.ankitgrai.kaizen.settings.GoalSettings
 import me.ankitgrai.kaizen.settings.GraphStyle
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
+import me.ankitgrai.kaizen.settings.snapGoalMinutes
+import me.ankitgrai.kaizen.settings.snapReelTargetSwipes
 import me.ankitgrai.kaizen.ui.theme.AppThemeId
 import me.ankitgrai.kaizen.ui.theme.ThemeMode
 import me.ankitgrai.kaizen.widget.WidgetSettings
@@ -59,6 +64,20 @@ object BackupCodec {
                                 addProperty("date", row.date)
                                 addProperty("packageName", row.packageName)
                                 addProperty("totalUsageMillis", row.totalUsageMillis)
+                            }
+                        )
+                    }
+                }
+            )
+            add(
+                "dailyDeviceMetrics",
+                JsonArray().apply {
+                    backup.dailyDeviceMetrics.forEach { row ->
+                        add(
+                            JsonObject().apply {
+                                addProperty("date", row.date)
+                                addProperty("unlockCount", row.unlockCount)
+                                row.firstPickupMinute?.let { addProperty("firstPickupMinute", it) }
                             }
                         )
                     }
@@ -191,6 +210,24 @@ object BackupCodec {
                     )
                     addProperty("widgetOpacityPercent", backup.settings.widgetOpacityPercent)
                     addProperty("graphStyle", backup.settings.graphStyle)
+                    add(
+                        "categoryGoals",
+                        JsonObject().apply {
+                            backup.settings.categoryGoals.toSortedMap().forEach { (category, minutes) ->
+                                addProperty(category, minutes)
+                            }
+                        }
+                    )
+                    add(
+                        "alerts",
+                        JsonObject().apply {
+                            addProperty("enabled", backup.settings.alerts.alertsEnabled)
+                            addProperty("screenTime", backup.settings.alerts.screenTimeAlert)
+                            addProperty("categories", backup.settings.alerts.categoryAlert)
+                            addProperty("reels", backup.settings.alerts.reelAlert)
+                            addProperty("reelTargetSwipes", backup.settings.alerts.reelTargetSwipes)
+                        }
+                    )
                 }
             )
         }
@@ -208,7 +245,7 @@ object BackupCodec {
             }
             val version = root.requireLong("version")
             if (version > BACKUP_VERSION) throw BackupException(NEWER_BACKUP)
-            if (version != 1L && version != BACKUP_VERSION.toLong()) {
+            if (version !in 1L..BACKUP_VERSION.toLong()) {
                 throw BackupException(INVALID_BACKUP)
             }
 
@@ -226,6 +263,17 @@ object BackupCodec {
                         packageName = row.requireString("packageName"),
                         totalUsageMillis = row.requireLong("totalUsageMillis"),
                     )
+                },
+                dailyDeviceMetrics = if (version >= 3L) {
+                    root.requireArray("dailyDeviceMetrics").mapObjects { row ->
+                        DailyDeviceMetricsEntity(
+                            date = row.requireString("date"),
+                            unlockCount = row.requireInt("unlockCount"),
+                            firstPickupMinute = row.optionalNullableInt("firstPickupMinute"),
+                        )
+                    }
+                } else {
+                    emptyList()
                 },
                 hourlyDeviceUsage = root.requireArray("hourlyDeviceUsage").mapObjects { row ->
                     HourlyDeviceUsageEntity(
@@ -300,6 +348,23 @@ object BackupCodec {
             } else {
                 requireString("graphStyle")
             },
+            categoryGoals = if (version >= 3L) {
+                requireObject("categoryGoals").mapStringInt()
+            } else {
+                emptyMap()
+            },
+            alerts = if (version >= 3L) {
+                val alerts = requireObject("alerts")
+                GoalAlertSettings(
+                    alertsEnabled = alerts.requireBoolean("enabled"),
+                    screenTimeAlert = alerts.requireBoolean("screenTime"),
+                    categoryAlert = alerts.requireBoolean("categories"),
+                    reelAlert = alerts.requireBoolean("reels"),
+                    reelTargetSwipes = alerts.requireInt("reelTargetSwipes"),
+                )
+            } else {
+                GoalAlertSettings()
+            },
         )
     }
 
@@ -319,6 +384,16 @@ object BackupCodec {
             requirePackage(row.packageName)
             requireNonNegative(row.totalUsageMillis)
             if (!appDays.add(row.date to row.packageName)) invalid()
+        }
+
+        val metricDates = mutableSetOf<String>()
+        backup.dailyDeviceMetrics.forEach { row ->
+            requireDate(row.date)
+            requireNonNegative(row.unlockCount)
+            row.firstPickupMinute?.let { minute ->
+                if (minute !in 0..1439) invalid()
+            }
+            if (!metricDates.add(row.date)) invalid()
         }
 
         val deviceHours = mutableSetOf<Pair<String, Int>>()
@@ -397,6 +472,21 @@ object BackupCodec {
             invalid()
         }
         if (settings.graphStyle !in GraphStyle.entries.map { it.storageKey }) invalid()
+        settings.categoryGoals.forEach { (category, minutes) ->
+            if (category !in availableCategories) invalid()
+            if (minutes !in GoalSettings.MIN_GOAL_MINUTES..GoalSettings.MAX_GOAL_MINUTES) invalid()
+            if (snapGoalMinutes(minutes) != minutes) invalid()
+        }
+        if (settings.alerts.reelTargetSwipes !in
+            GoalSettings.MIN_REEL_TARGET..GoalSettings.MAX_REEL_TARGET
+        ) {
+            invalid()
+        }
+        if (snapReelTargetSwipes(settings.alerts.reelTargetSwipes) !=
+            settings.alerts.reelTargetSwipes
+        ) {
+            invalid()
+        }
     }
 
     private fun requirePackageList(values: List<String>) {
@@ -473,6 +563,25 @@ object BackupCodec {
         val value = requireLong(name)
         if (value !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) invalid()
         return value.toInt()
+    }
+
+    private fun JsonObject.optionalNullableInt(name: String): Int? {
+        val element = get(name) ?: return null
+        if (element.isJsonNull) return null
+        return requireInt(name)
+    }
+
+    private fun JsonObject.mapStringInt(): Map<String, Int> {
+        val result = LinkedHashMap<String, Int>()
+        for ((key, element) in entrySet()) {
+            if (key.isBlank()) invalid()
+            if (!element.isJsonPrimitive) invalid()
+            val primitive = element.asJsonPrimitive
+            if (!primitive.isNumber) invalid()
+            val value = primitive.asString.toIntOrNull() ?: invalid()
+            result[key] = value
+        }
+        return result
     }
 
     private fun JsonObject.optionalStringArray(name: String): List<String>? {

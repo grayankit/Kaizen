@@ -14,6 +14,10 @@ data class UsageUiState(
     val installedApps: List<AppUsage> = emptyList(),
     val totalUsageMillis: Long = 0L,
     val yesterdayUsageMillis: Long? = null,
+    val todayUnlocks: Int? = null,
+    val firstPickupMinute: Int? = null,
+    val averageUnlocks7d: Int? = null,
+    val unlockAverageDays: Int? = null,
     val error: String? = null,
 )
 

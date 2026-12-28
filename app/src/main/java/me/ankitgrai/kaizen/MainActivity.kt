@@ -16,9 +16,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import me.ankitgrai.kaizen.alerts.GoalAlertScheduler
 import me.ankitgrai.kaizen.navigation.AppNavigation
 import me.ankitgrai.kaizen.navigation.ShortcutTarget
+import me.ankitgrai.kaizen.settings.GoalSettings
 import me.ankitgrai.kaizen.settings.GraphSettings
+import me.ankitgrai.kaizen.settings.LocalGoalSettings
 import me.ankitgrai.kaizen.settings.LocalGraphSettings
 import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
@@ -42,11 +45,13 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             requestedShortcut = shortcutTarget(intent)
         }
+        GoalAlertScheduler.sync(applicationContext)
 
         setContent {
             val themeSettings = remember { ThemeSettings(this) }
             val screenTimeSettings = remember { ScreenTimeSettings(this) }
             val graphSettings = remember { GraphSettings(this) }
+            val goalSettings = remember { GoalSettings(this) }
             val configuration = LocalConfiguration.current
             val splashSelection = ThemeSelection(
                 themeId = themeSettings.themeId,
@@ -60,6 +65,7 @@ class MainActivity : ComponentActivity() {
                 LocalThemeSettings provides themeSettings,
                 LocalScreenTimeSettings provides screenTimeSettings,
                 LocalGraphSettings provides graphSettings,
+                LocalGoalSettings provides goalSettings,
             ) {
                 KaizenTheme {
                     AppNavigation(

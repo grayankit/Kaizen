@@ -63,11 +63,14 @@ import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.formatWeekdayNarrow
 import me.ankitgrai.kaizen.domain.greetingForHour
 import me.ankitgrai.kaizen.domain.weekDates
+import me.ankitgrai.kaizen.settings.LocalGoalSettings
 import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
 import me.ankitgrai.kaizen.settings.formatScreenTimeTarget
+import me.ankitgrai.kaizen.ui.components.CategoryGoalsCard
 import me.ankitgrai.kaizen.ui.components.CircularUsageIndicator
 import me.ankitgrai.kaizen.ui.components.KaizenPullToRefresh
+import me.ankitgrai.kaizen.ui.components.PickupMetricsCard
 import me.ankitgrai.kaizen.ui.components.ReelCountCard
 import me.ankitgrai.kaizen.ui.components.rememberToday
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
@@ -89,6 +92,7 @@ import me.ankitgrai.kaizen.viewmodel.UsageViewModel
 fun OverviewScreen(
     onAppClick: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onEditCategoryGoals: () -> Unit = {},
     onSeeReelHistory: () -> Unit = {},
     onSetupReels: () -> Unit = {},
     usageViewModel: UsageViewModel = viewModel(),
@@ -108,6 +112,7 @@ fun OverviewScreen(
     val targetUsageMillis = LocalScreenTimeSettings.current?.targetMillis
         ?: (ScreenTimeSettings.DEFAULT_TARGET_MINUTES * 60_000L)
     val reelApps = LocalScreenTimeSettings.current?.reelApps ?: emptySet()
+    val categoryGoals = LocalGoalSettings.current?.categoryGoals ?: emptyMap()
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         countingEnabled = ReelSetup.isEnabled(context)
@@ -138,10 +143,12 @@ fun OverviewScreen(
         onRefreshUsage = { usageViewModel.refresh() },
         onAppClick = onAppClick,
         onOpenSettings = onOpenSettings,
+        onEditCategoryGoals = onEditCategoryGoals,
         onSeeReelHistory = onSeeReelHistory,
         onSetupReels = onSetupReels,
         onRetryDayApps = { usageViewModel.loadMostUsed(selectedDate) },
         targetUsageMillis = targetUsageMillis,
+        categoryGoals = categoryGoals,
     )
 }
 
@@ -161,11 +168,18 @@ fun OverviewContent(
     onRefreshUsage: () -> Unit,
     onAppClick: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onEditCategoryGoals: () -> Unit = {},
     onSeeReelHistory: () -> Unit = {},
     onSetupReels: () -> Unit = {},
     onRetryDayApps: () -> Unit = {},
     targetUsageMillis: Long = ScreenTimeSettings.DEFAULT_TARGET_MINUTES * 60_000L,
+    categoryGoals: Map<String, Int> = emptyMap(),
 ) {
+    val categoryUsage = remember(uiState.apps) {
+        uiState.apps
+            .groupBy { it.category }
+            .mapValues { (_, apps) -> apps.sumOf { it.totalUsageMillis } }
+    }
     KaizenPullToRefresh(
         isRefreshing = isRefreshing,
         onRefresh = onRefreshAll,
@@ -176,7 +190,7 @@ fun OverviewContent(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(tabScreenPadding()),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -199,12 +213,6 @@ fun OverviewContent(
                 }
             }
 
-            Text(
-                text = "Today's usage at a glance, kept on this device.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
             UsageSummary(
                 totalUsageMillis = uiState.totalUsageMillis,
                 isLoading = uiState.isLoading && uiState.totalUsageMillis == 0L,
@@ -215,6 +223,30 @@ fun OverviewContent(
                 targetUsageMillis = targetUsageMillis,
             )
 
+            ReelCountCard(
+                apps = reelCountsToday,
+                countingEnabled = countingEnabled,
+                onSeeHistory = onSeeReelHistory,
+                onSetupReels = onSetupReels,
+            )
+
+            if (uiState.hasUsageAccess && uiState.todayUnlocks != null) {
+                PickupMetricsCard(
+                    unlocks = uiState.todayUnlocks,
+                    firstPickupMinute = uiState.firstPickupMinute,
+                    averageUnlocks7d = uiState.averageUnlocks7d,
+                    averageDays = uiState.unlockAverageDays,
+                )
+            }
+
+            if (uiState.hasUsageAccess && categoryGoals.isNotEmpty()) {
+                CategoryGoalsCard(
+                    goals = categoryGoals,
+                    categoryUsage = categoryUsage,
+                    onEdit = onEditCategoryGoals,
+                )
+            }
+
             WeeklyUsageCard(
                 days = historyState.days,
                 selectedDate = selectedDate,
@@ -222,13 +254,6 @@ fun OverviewContent(
                 isLoading = historyState.isLoading && historyState.days.isEmpty(),
                 error = historyState.error?.takeIf { historyState.days.isEmpty() },
                 onRetry = onRefreshAll,
-            )
-
-            ReelCountCard(
-                apps = reelCountsToday,
-                countingEnabled = countingEnabled,
-                onSeeHistory = onSeeReelHistory,
-                onSetupReels = onSetupReels,
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -265,9 +290,9 @@ fun OverviewContent(
                     MostUsedApps(
                         apps = dayAppsState.apps,
                         isLoading = dayAppsState.isLoading && dayAppsState.apps.isEmpty(),
-                        emptyText = "No application usage recorded for this day.",
+                        emptyText = "No usage recorded.",
                         blockedText = if (!uiState.hasUsageAccess) {
-                            "Grant usage access to see your applications."
+                            "Grant access to see apps."
                         } else {
                             null
                         },
@@ -480,7 +505,7 @@ fun WeeklyUsageCard(
                         Text(
                             text = when {
                                 date.isAfter(today) -> "No usage yet"
-                                !recorded -> "No usage data saved"
+                                !recorded -> "No data saved"
                                 else -> formatDuration(millis)
                             },
                             style = MaterialTheme.typography.headlineSmall,

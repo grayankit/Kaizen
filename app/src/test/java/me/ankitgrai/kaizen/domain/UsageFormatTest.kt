@@ -37,6 +37,15 @@ class UsageFormatTest {
     }
 
     @Test
+    fun formatGoalDurationDropsZeroMinutes() {
+        assertEquals("0m", formatGoalDuration(0L))
+        assertEquals("<1m", formatGoalDuration(1L))
+        assertEquals("30m", formatGoalDuration(1_800_000L))
+        assertEquals("1h", formatGoalDuration(3_600_000L))
+        assertEquals("1h 1m", formatGoalDuration(3_660_000L))
+    }
+
+    @Test
     fun categorizeAppUsesKeywordOrder() {
         assertEquals("Social", categorizeApp("com.instagram.android", "Instagram"))
         assertEquals("Video", categorizeApp("com.google.android.youtube", "YouTube"))

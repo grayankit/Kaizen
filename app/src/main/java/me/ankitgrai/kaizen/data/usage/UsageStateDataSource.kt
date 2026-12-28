@@ -113,6 +113,8 @@ internal class UsageSliceAccumulator(
     private var countingSince: Long? = null
     private var oldestEvent: Long? = null
     private val deviceSlices = mutableMapOf<LocalDate, Long>()
+    private val unlockCounts = mutableMapOf<LocalDate, Int>()
+    private val firstPickupMinutes = mutableMapOf<LocalDate, Int>()
     private val hourSlices = mutableMapOf<Pair<LocalDate, Int>, Long>()
     private val appSlices = mutableMapOf<Pair<LocalDate, String>, Long>()
     private val appHourSlices = mutableMapOf<Triple<LocalDate, Int, String>, Long>()
@@ -120,7 +122,10 @@ internal class UsageSliceAccumulator(
     fun onEvent(time: Long, type: UsageEventType?, packageName: String) {
         rememberOldest(time)
         when (type) {
-            UsageEventType.SCREEN_INTERACTIVE -> startScreen(time)
+            UsageEventType.SCREEN_INTERACTIVE -> {
+                recordUnlock(time)
+                startScreen(time)
+            }
             UsageEventType.SCREEN_NON_INTERACTIVE -> stopScreen(time)
             UsageEventType.ACTIVITY_RESUMED -> resume(packageName, time)
             UsageEventType.ACTIVITY_PAUSED,
@@ -146,12 +151,23 @@ internal class UsageSliceAccumulator(
             appTotals = appTotals(earliest),
             hourTotals = hourTotals(earliest),
             appHourTotals = appHourTotals(earliest),
+            deviceMetrics = deviceMetrics(earliest),
         )
     }
 
     private fun rememberOldest(time: Long) {
         val oldest = oldestEvent
         if (oldest == null || time < oldest) oldestEvent = time
+    }
+
+    private fun recordUnlock(time: Long) {
+        val zoned = Instant.ofEpochMilli(time).atZone(zone)
+        val date = zoned.toLocalDate()
+        if (date.isBefore(windowStart) || date.isAfter(today)) return
+        unlockCounts[date] = unlockCounts.getOrDefault(date, 0) + 1
+        val minute = zoned.hour * 60 + zoned.minute
+        val first = firstPickupMinutes[date]
+        if (first == null || minute < first) firstPickupMinutes[date] = minute
     }
 
     private fun startScreen(time: Long) {
@@ -267,6 +283,20 @@ internal class UsageSliceAccumulator(
                 hour = hour,
                 totalUsageMillis = hourSlices.getOrDefault(date to hour, 0L),
             )
+        }
+    }
+
+    private fun deviceMetrics(earliest: LocalDate): List<DailyDeviceMetrics> = buildList {
+        var date = earliest
+        while (!date.isAfter(today)) {
+            add(
+                DailyDeviceMetrics(
+                    date = date,
+                    unlockCount = unlockCounts.getOrDefault(date, 0),
+                    firstPickupMinute = firstPickupMinutes[date],
+                )
+            )
+            date = date.plusDays(1)
         }
     }
 

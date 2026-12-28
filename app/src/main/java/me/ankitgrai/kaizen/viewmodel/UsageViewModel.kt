@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -330,6 +331,8 @@ class UsageViewModel(
             if (load != todayLoad) return
             val usageDays = repository.getDailyDeviceUsage(days = 2)
             if (load != todayLoad) return
+            val metrics = repository.getDailyDeviceMetrics(days = 7)
+            if (load != todayLoad) return
             val overrides = categoryRepository.getAppCategoryOverrides()
             val today = LocalDate.now()
             val screenTime = usageDays
@@ -339,6 +342,12 @@ class UsageViewModel(
             val yesterdayUsage = usageDays
                 .firstOrNull { it.date == today.minusDays(1) }
                 ?.totalUsageMillis
+            val todayMetrics = metrics.firstOrNull { it.date == today }
+            val averageUnlocks = if (metrics.isNotEmpty()) {
+                (metrics.sumOf { it.unlockCount }.toDouble() / metrics.size).roundToInt()
+            } else {
+                null
+            }
             val usageByPackage = usage.associateBy { it.packageName }
             val totalUsage = screenTime.coerceAtLeast(1L)
             val usedApps = usage
@@ -365,6 +374,10 @@ class UsageViewModel(
                 installedApps = allApps,
                 totalUsageMillis = screenTime,
                 yesterdayUsageMillis = yesterdayUsage,
+                todayUnlocks = todayMetrics?.unlockCount,
+                firstPickupMinute = todayMetrics?.firstPickupMinute,
+                averageUnlocks7d = averageUnlocks,
+                unlockAverageDays = metrics.size.takeIf { it > 0 },
             )
         } catch (_: Exception) {
             if (load == todayLoad) {

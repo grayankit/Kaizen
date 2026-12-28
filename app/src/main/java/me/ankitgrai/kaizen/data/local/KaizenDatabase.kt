@@ -11,6 +11,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         DailyDeviceUsageEntity::class,
         DailyAppUsageEntity::class,
+        DailyDeviceMetricsEntity::class,
         HourlyDeviceUsageEntity::class,
         HourlyAppUsageEntity::class,
         HourlyAppCoverageEntity::class,
@@ -19,7 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CustomCategoryEntity::class,
         AppCategoryOverrideEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class KaizenDatabase : RoomDatabase() {
@@ -45,6 +46,7 @@ abstract class KaizenDatabase : RoomDatabase() {
                     MIGRATION_4_5,
                     MIGRATION_5_6,
                     MIGRATION_6_7,
+                    MIGRATION_7_8,
                 )
                     .build()
                     .also { instance = it }
@@ -156,6 +158,21 @@ private val MIGRATION_6_7 = object : Migration(6, 7) {
                 `packageName` TEXT NOT NULL,
                 `swipeCount` INTEGER NOT NULL,
                 PRIMARY KEY(`date`, `hour`, `packageName`)
+            )
+            """.trimIndent()
+        )
+    }
+}
+
+private val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `daily_device_metrics` (
+                `date` TEXT NOT NULL,
+                `unlockCount` INTEGER NOT NULL,
+                `firstPickupMinute` INTEGER,
+                PRIMARY KEY(`date`)
             )
             """.trimIndent()
         )

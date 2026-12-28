@@ -26,6 +26,12 @@ data class AppHourlyUsage(
     val available: Boolean = false,
 )
 
+data class DailyDeviceMetrics(
+    val date: LocalDate,
+    val unlockCount: Int,
+    val firstPickupMinute: Int? = null,
+)
+
 /**
  * Days the event log still covers.
  * [earliestObserved] is null when Android returned no events.
@@ -37,4 +43,5 @@ data class ObservedUsage(
     val appTotals: List<AppDayUsage>,
     val hourTotals: List<HourlyDeviceUsage> = emptyList(),
     val appHourTotals: List<HourlyAppUsage> = emptyList(),
+    val deviceMetrics: List<DailyDeviceMetrics> = emptyList(),
 )

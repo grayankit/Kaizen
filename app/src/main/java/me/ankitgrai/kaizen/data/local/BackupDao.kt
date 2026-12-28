@@ -13,6 +13,9 @@ interface BackupDao {
     @Query("SELECT * FROM daily_app_usage ORDER BY date, packageName")
     suspend fun dailyAppUsage(): List<DailyAppUsageEntity>
 
+    @Query("SELECT * FROM daily_device_metrics ORDER BY date")
+    suspend fun dailyDeviceMetrics(): List<DailyDeviceMetricsEntity>
+
     @Query("SELECT * FROM hourly_device_usage ORDER BY date, hour")
     suspend fun hourlyDeviceUsage(): List<HourlyDeviceUsageEntity>
 
@@ -40,6 +43,9 @@ interface BackupDao {
     @Query("DELETE FROM daily_app_usage")
     suspend fun clearDailyAppUsage()
 
+    @Query("DELETE FROM daily_device_metrics")
+    suspend fun clearDailyDeviceMetrics()
+
     @Query("DELETE FROM hourly_device_usage")
     suspend fun clearHourlyDeviceUsage()
 
@@ -66,6 +72,9 @@ interface BackupDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDailyAppUsage(rows: List<DailyAppUsageEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDailyDeviceMetrics(rows: List<DailyDeviceMetricsEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHourlyDeviceUsage(rows: List<HourlyDeviceUsageEntity>)

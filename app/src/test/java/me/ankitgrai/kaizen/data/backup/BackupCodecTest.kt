@@ -3,12 +3,14 @@ package me.ankitgrai.kaizen.data.backup
 import me.ankitgrai.kaizen.data.local.AppCategoryOverrideEntity
 import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
 import me.ankitgrai.kaizen.data.local.DailyAppUsageEntity
+import me.ankitgrai.kaizen.data.local.DailyDeviceMetricsEntity
 import me.ankitgrai.kaizen.data.local.DailyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.HourlyAppCoverageEntity
 import me.ankitgrai.kaizen.data.local.HourlyAppUsageEntity
 import me.ankitgrai.kaizen.data.local.HourlyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.ReelHourEntity
 import me.ankitgrai.kaizen.data.local.ReelSessionEntity
+import me.ankitgrai.kaizen.settings.GoalAlertSettings
 import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,6 +28,10 @@ class BackupCodecTest {
         dailyAppUsage = listOf(
             DailyAppUsageEntity("2026-12-24", "com.instagram.android", 1_500_000L),
             DailyAppUsageEntity("2026-12-25", "com.google.android.youtube", 2_500_000L),
+        ),
+        dailyDeviceMetrics = listOf(
+            DailyDeviceMetricsEntity("2026-12-24", 38, 462),
+            DailyDeviceMetricsEntity("2026-12-25", 0, null),
         ),
         hourlyDeviceUsage = listOf(
             HourlyDeviceUsageEntity("2026-12-24", 9, 600_000L),
@@ -58,6 +64,14 @@ class BackupCodecTest {
             oled = false,
             widgetOpacityPercent = 75,
             graphStyle = "bar",
+            categoryGoals = mapOf("Social" to 60, "Study" to 120),
+            alerts = GoalAlertSettings(
+                alertsEnabled = true,
+                screenTimeAlert = false,
+                categoryAlert = true,
+                reelAlert = false,
+                reelTargetSwipes = 200,
+            ),
         ),
     )
 
@@ -87,11 +101,36 @@ class BackupCodecTest {
         val encoded = BackupCodec.encode(sampleBackup())
         val json = JsonParser.parseString(encoded).asJsonObject
         json.addProperty("version", 1)
-        json.getAsJsonObject("settings").remove("graphStyle")
+        val settings = json.getAsJsonObject("settings")
+        settings.remove("graphStyle")
+        settings.remove("categoryGoals")
+        settings.remove("alerts")
+        json.remove("dailyDeviceMetrics")
 
         val decoded = BackupCodec.decode(json.toString())
 
         assertEquals("line", decoded.settings.graphStyle)
+        assertEquals(emptyMap<String, Int>(), decoded.settings.categoryGoals)
+        assertEquals(GoalAlertSettings(), decoded.settings.alerts)
+        assertEquals(emptyList<DailyDeviceMetricsEntity>(), decoded.dailyDeviceMetrics)
+    }
+
+    @Test
+    fun importsVersionTwoBackupsWithGoalDefaults() {
+        val encoded = BackupCodec.encode(sampleBackup())
+        val json = JsonParser.parseString(encoded).asJsonObject
+        json.addProperty("version", 2)
+        val settings = json.getAsJsonObject("settings")
+        settings.remove("categoryGoals")
+        settings.remove("alerts")
+        json.remove("dailyDeviceMetrics")
+
+        val decoded = BackupCodec.decode(json.toString())
+
+        assertEquals("bar", decoded.settings.graphStyle)
+        assertEquals(emptyMap<String, Int>(), decoded.settings.categoryGoals)
+        assertEquals(GoalAlertSettings(), decoded.settings.alerts)
+        assertEquals(emptyList<DailyDeviceMetricsEntity>(), decoded.dailyDeviceMetrics)
     }
 
     @Test
@@ -116,7 +155,7 @@ class BackupCodecTest {
         }
 
         val newer = assertThrows(BackupException::class.java) {
-            BackupCodec.decode("""{"format":"kaizen-backup","version":3}""")
+            BackupCodec.decode("""{"format":"kaizen-backup","version":4}""")
         }
         assertEquals(
             "This backup was created by a newer version of Kaizen and can't be imported.",
@@ -167,6 +206,22 @@ class BackupCodecTest {
             original.copy(
                 appCategoryOverrides = listOf(
                     AppCategoryOverrideEntity("com.instagram.android", "Missing"),
+                ),
+            ),
+            original.copy(
+                dailyDeviceMetrics = listOf(
+                    DailyDeviceMetricsEntity("2026-12-24", 1, 60),
+                    DailyDeviceMetricsEntity("2026-12-24", 2, 61),
+                ),
+            ),
+            original.copy(
+                dailyDeviceMetrics = listOf(
+                    DailyDeviceMetricsEntity("2026-12-24", -1, 60),
+                ),
+            ),
+            original.copy(
+                dailyDeviceMetrics = listOf(
+                    DailyDeviceMetricsEntity("2026-12-24", 1, 1440),
                 ),
             ),
         )
@@ -222,6 +277,15 @@ class BackupCodecTest {
             original.settings.copy(widgetOpacityPercent = -1),
             original.settings.copy(widgetOpacityPercent = 101),
             original.settings.copy(graphStyle = "unknown"),
+            original.settings.copy(categoryGoals = mapOf("Missing" to 60)),
+            original.settings.copy(categoryGoals = mapOf("Social" to 10)),
+            original.settings.copy(categoryGoals = mapOf("Social" to 45)),
+            original.settings.copy(
+                alerts = GoalAlertSettings(reelTargetSwipes = 30),
+            ),
+            original.settings.copy(
+                alerts = GoalAlertSettings(reelTargetSwipes = 1025),
+            ),
         )
 
         invalidSettings.forEach { settings ->

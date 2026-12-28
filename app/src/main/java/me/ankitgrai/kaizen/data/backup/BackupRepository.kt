@@ -5,9 +5,13 @@ import android.net.Uri
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import me.ankitgrai.kaizen.alerts.GoalAlertScheduler
+import me.ankitgrai.kaizen.data.export.CsvExport
+import me.ankitgrai.kaizen.data.export.CsvExportSummary
 import me.ankitgrai.kaizen.data.local.AppCategoryOverrideEntity
 import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
 import me.ankitgrai.kaizen.data.local.DailyAppUsageEntity
+import me.ankitgrai.kaizen.data.local.DailyDeviceMetricsEntity
 import me.ankitgrai.kaizen.data.local.DailyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.HourlyAppCoverageEntity
 import me.ankitgrai.kaizen.data.local.HourlyAppUsageEntity
@@ -15,6 +19,7 @@ import me.ankitgrai.kaizen.data.local.HourlyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.KaizenDatabase
 import me.ankitgrai.kaizen.data.local.ReelHourEntity
 import me.ankitgrai.kaizen.data.local.ReelSessionEntity
+import me.ankitgrai.kaizen.settings.GoalSettings
 import me.ankitgrai.kaizen.settings.GraphSettings
 import me.ankitgrai.kaizen.settings.GraphStyle
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
@@ -38,6 +43,15 @@ class BackupRepository(context: Context) {
             output.bufferedWriter(Charsets.UTF_8).use { writer -> writer.write(text) }
         }
         return backup
+    }
+
+    suspend fun exportCsvTo(uri: Uri): CsvExportSummary {
+        val backup = createBackup()
+        return withContext(Dispatchers.IO) {
+            val output = appContext.contentResolver.openOutputStream(uri, "wt")
+                ?: throw BackupException("Couldn't open the selected file for writing.")
+            output.use { stream -> CsvExport.writeZip(backup, stream) }
+        }
     }
 
     suspend fun readFrom(uri: Uri): BackupFile = withContext(Dispatchers.IO) {
@@ -72,6 +86,7 @@ class BackupRepository(context: Context) {
                 dao.clearHourlyAppUsage()
                 dao.clearHourlyDeviceUsage()
                 dao.clearDailyAppUsage()
+                dao.clearDailyDeviceMetrics()
                 dao.clearDailyDeviceUsage()
 
                 if (backup.dailyDeviceUsage.isNotEmpty()) {
@@ -79,6 +94,9 @@ class BackupRepository(context: Context) {
                 }
                 if (backup.dailyAppUsage.isNotEmpty()) {
                     dao.insertDailyAppUsage(backup.dailyAppUsage)
+                }
+                if (backup.dailyDeviceMetrics.isNotEmpty()) {
+                    dao.insertDailyDeviceMetrics(backup.dailyDeviceMetrics)
                 }
                 if (backup.hourlyDeviceUsage.isNotEmpty()) {
                     dao.insertHourlyDeviceUsage(backup.hourlyDeviceUsage)
@@ -113,6 +131,7 @@ class BackupRepository(context: Context) {
                 BackupData(
                     dailyDeviceUsage = dao.dailyDeviceUsage(),
                     dailyAppUsage = dao.dailyAppUsage(),
+                    dailyDeviceMetrics = dao.dailyDeviceMetrics(),
                     hourlyDeviceUsage = dao.hourlyDeviceUsage(),
                     hourlyAppUsage = dao.hourlyAppUsage(),
                     hourlyAppCoverage = dao.hourlyAppCoverage(),
@@ -126,6 +145,7 @@ class BackupRepository(context: Context) {
                 exportedAt = System.currentTimeMillis(),
                 dailyDeviceUsage = data.dailyDeviceUsage,
                 dailyAppUsage = data.dailyAppUsage,
+                dailyDeviceMetrics = data.dailyDeviceMetrics,
                 hourlyDeviceUsage = data.hourlyDeviceUsage,
                 hourlyAppUsage = data.hourlyAppUsage,
                 hourlyAppCoverage = data.hourlyAppCoverage,
@@ -149,6 +169,8 @@ class BackupRepository(context: Context) {
             oled = theme.oled,
             widgetOpacityPercent = WidgetSettings.readOpacityPercent(appContext),
             graphStyle = GraphSettings.readStyle(appContext).storageKey,
+            categoryGoals = GoalSettings.readCategoryGoals(appContext),
+            alerts = GoalSettings.readAlerts(appContext),
         )
     }
 
@@ -169,11 +191,18 @@ class BackupRepository(context: Context) {
         )
         WidgetSettings.writeOpacityPercent(appContext, settings.widgetOpacityPercent)
         GraphSettings.writeStoredStyle(appContext, GraphStyle.fromKey(settings.graphStyle))
+        GoalSettings.writeStoredSettings(
+            context = appContext,
+            categoryGoals = settings.categoryGoals,
+            alerts = settings.alerts,
+        )
+        GoalAlertScheduler.sync(appContext)
     }
 
     private data class BackupData(
         val dailyDeviceUsage: List<DailyDeviceUsageEntity>,
         val dailyAppUsage: List<DailyAppUsageEntity>,
+        val dailyDeviceMetrics: List<DailyDeviceMetricsEntity>,
         val hourlyDeviceUsage: List<HourlyDeviceUsageEntity>,
         val hourlyAppUsage: List<HourlyAppUsageEntity>,
         val hourlyAppCoverage: List<HourlyAppCoverageEntity>,

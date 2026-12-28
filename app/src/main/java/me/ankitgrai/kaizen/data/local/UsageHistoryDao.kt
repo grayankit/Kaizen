@@ -107,6 +107,21 @@ interface UsageHistoryDao {
 
     @Upsert
     suspend fun upsertAppHourCoverage(days: List<HourlyAppCoverageEntity>)
+
+    @Query(
+        """
+        SELECT * FROM daily_device_metrics
+        WHERE date >= :start AND date <= :end
+        ORDER BY date
+        """
+    )
+    suspend fun deviceMetricsBetween(
+        start: String,
+        end: String,
+    ): List<DailyDeviceMetricsEntity>
+
+    @Upsert
+    suspend fun upsertDeviceMetrics(metrics: List<DailyDeviceMetricsEntity>)
 }
 
 data class AppUsageTotal(

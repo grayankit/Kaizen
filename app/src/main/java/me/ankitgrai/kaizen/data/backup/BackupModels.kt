@@ -3,15 +3,17 @@ package me.ankitgrai.kaizen.data.backup
 import me.ankitgrai.kaizen.data.local.AppCategoryOverrideEntity
 import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
 import me.ankitgrai.kaizen.data.local.DailyAppUsageEntity
+import me.ankitgrai.kaizen.data.local.DailyDeviceMetricsEntity
 import me.ankitgrai.kaizen.data.local.DailyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.HourlyAppCoverageEntity
 import me.ankitgrai.kaizen.data.local.HourlyAppUsageEntity
 import me.ankitgrai.kaizen.data.local.HourlyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.ReelHourEntity
 import me.ankitgrai.kaizen.data.local.ReelSessionEntity
+import me.ankitgrai.kaizen.settings.GoalAlertSettings
 
 const val BACKUP_FORMAT = "kaizen-backup"
-const val BACKUP_VERSION = 2
+const val BACKUP_VERSION = 3
 
 class BackupException(message: String) : Exception(message)
 
@@ -24,12 +26,15 @@ data class BackupSettings(
     val oled: Boolean,
     val widgetOpacityPercent: Int,
     val graphStyle: String,
+    val categoryGoals: Map<String, Int> = emptyMap(),
+    val alerts: GoalAlertSettings = GoalAlertSettings(),
 )
 
 data class BackupFile(
     val exportedAt: Long,
     val dailyDeviceUsage: List<DailyDeviceUsageEntity>,
     val dailyAppUsage: List<DailyAppUsageEntity>,
+    val dailyDeviceMetrics: List<DailyDeviceMetricsEntity> = emptyList(),
     val hourlyDeviceUsage: List<HourlyDeviceUsageEntity>,
     val hourlyAppUsage: List<HourlyAppUsageEntity>,
     val hourlyAppCoverage: List<HourlyAppCoverageEntity>,

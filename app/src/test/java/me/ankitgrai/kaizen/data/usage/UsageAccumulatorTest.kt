@@ -139,6 +139,48 @@ class UsageAccumulatorTest {
     }
 
     @Test
+    fun countsUnlocksAndFirstPickupPerObservedDay() {
+        val base = startOf(day)
+        val nextDay = day.plusDays(1)
+        val acc = accumulator(
+            today = nextDay,
+            now = startOf(nextDay.plusDays(1)) - 1L,
+        )
+        acc.onEvent(base + 7 * 60_000L, UsageEventType.SCREEN_INTERACTIVE, "")
+        acc.onEvent(base + 8 * 60_000L, UsageEventType.SCREEN_NON_INTERACTIVE, "")
+        acc.onEvent(base + 42 * 60_000L, UsageEventType.SCREEN_INTERACTIVE, "")
+        acc.onEvent(base + 43 * 60_000L, UsageEventType.SCREEN_NON_INTERACTIVE, "")
+        acc.finish()
+
+        val observed = acc.toObservedUsage()
+        assertEquals(
+            listOf(
+                DailyDeviceMetrics(day, unlockCount = 2, firstPickupMinute = 7),
+                DailyDeviceMetrics(nextDay, unlockCount = 0, firstPickupMinute = null),
+            ),
+            observed.deviceMetrics,
+        )
+    }
+
+    @Test
+    fun doesNotCountUnlocksBeforeTheObservedWindow() {
+        val base = startOf(day)
+        val acc = accumulator(
+            windowStart = day.plusDays(1),
+            today = day.plusDays(1),
+            now = startOf(day.plusDays(2)) - 1L,
+        )
+        acc.onEvent(base + 60_000L, UsageEventType.SCREEN_INTERACTIVE, "")
+        acc.finish()
+
+        val observed = acc.toObservedUsage()
+        assertEquals(
+            listOf(DailyDeviceMetrics(day.plusDays(1), unlockCount = 0, firstPickupMinute = null)),
+            observed.deviceMetrics,
+        )
+    }
+
+    @Test
     fun noEventsMeansNoObservedDays() {
         val observed = accumulator().apply { finish() }.toObservedUsage()
         assertNull(observed.earliestObserved)

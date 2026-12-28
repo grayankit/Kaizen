@@ -103,6 +103,8 @@ private object Routes {
     const val APP_DETAILS = "app_details/{packageName}"
     const val SETTINGS = "settings"
     const val SETTINGS_SCREEN_TIME = "settings/screen_time"
+    const val SETTINGS_CATEGORY_GOALS = "settings/category_goals"
+    const val SETTINGS_ALERTS = "settings/alerts"
     const val SETTINGS_REELS = "settings/reels"
     const val SETTINGS_APPEARANCE = "settings/appearance"
     const val SETTINGS_GRAPH = "settings/graph"
@@ -114,6 +116,8 @@ private object Routes {
     fun settings(page: SettingsPage): String = when (page) {
         SettingsPage.Menu -> SETTINGS
         SettingsPage.ScreenTime -> SETTINGS_SCREEN_TIME
+        SettingsPage.CategoryGoals -> SETTINGS_CATEGORY_GOALS
+        SettingsPage.Alerts -> SETTINGS_ALERTS
         SettingsPage.Reels -> SETTINGS_REELS
         SettingsPage.Appearance -> SETTINGS_APPEARANCE
         SettingsPage.Graph -> SETTINGS_GRAPH
@@ -209,6 +213,11 @@ fun AppNavigation(
                                 onOpenSettings = {
                                     navController.navigate(Routes.SETTINGS)
                                 },
+                                onEditCategoryGoals = {
+                                    navController.navigate(Routes.SETTINGS_CATEGORY_GOALS) {
+                                        launchSingleTop = true
+                                    }
+                                },
                                 onSeeReelHistory = {
                                     navController.navigate(Routes.REELS)
                                 },
@@ -237,6 +246,8 @@ fun AppNavigation(
                 for ((route, page) in listOf(
                     Routes.SETTINGS to SettingsPage.Menu,
                     Routes.SETTINGS_SCREEN_TIME to SettingsPage.ScreenTime,
+                    Routes.SETTINGS_CATEGORY_GOALS to SettingsPage.CategoryGoals,
+                    Routes.SETTINGS_ALERTS to SettingsPage.Alerts,
                     Routes.SETTINGS_REELS to SettingsPage.Reels,
                     Routes.SETTINGS_APPEARANCE to SettingsPage.Appearance,
                     Routes.SETTINGS_GRAPH to SettingsPage.Graph,

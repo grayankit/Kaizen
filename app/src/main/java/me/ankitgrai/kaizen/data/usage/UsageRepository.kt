@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.ankitgrai.kaizen.data.local.DailyAppUsageEntity
+import me.ankitgrai.kaizen.data.local.DailyDeviceMetricsEntity
 import me.ankitgrai.kaizen.data.local.DailyDeviceUsageEntity
 import me.ankitgrai.kaizen.data.local.HourlyAppCoverageEntity
 import me.ankitgrai.kaizen.data.local.HourlyAppUsageEntity
@@ -105,6 +106,26 @@ class UsageRepository internal constructor(
             val start = end.minusDays((days - 1).toLong())
             historyDao.deviceUsageBetween(start.toString(), end.toString())
                 .map { it.toDailyDeviceUsage() }
+        }
+    }
+
+    suspend fun getDailyDeviceMetrics(
+        days: Int = 7,
+        force: Boolean = false,
+    ): List<DailyDeviceMetrics> {
+        return withContext(Dispatchers.IO) {
+            refreshUsage(force)
+            val end = LocalDate.now()
+            val start = end.minusDays((days - 1).toLong())
+            historyDao.deviceMetricsBetween(start.toString(), end.toString())
+                .map { it.toDailyDeviceMetrics() }
+        }
+    }
+
+    suspend fun getTodayApps(): List<AppUsageInfo> {
+        return withContext(Dispatchers.IO) {
+            refreshUsage()
+            cachedToday
         }
     }
 
@@ -249,6 +270,17 @@ class UsageRepository internal constructor(
                                 date = day.date.toString(),
                                 packageName = day.packageName,
                                 totalUsageMillis = day.totalUsageMillis
+                            )
+                        }
+                )
+                historyDao.upsertDeviceMetrics(
+                    observed.deviceMetrics
+                        .filter { it.date !in preservedDates }
+                        .map { day ->
+                            DailyDeviceMetricsEntity(
+                                date = day.date.toString(),
+                                unlockCount = day.unlockCount,
+                                firstPickupMinute = day.firstPickupMinute,
                             )
                         }
                 )
