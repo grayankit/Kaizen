@@ -49,7 +49,9 @@ object ReelApps {
         val name = packageName.lowercase()
         return when {
             ".instagram" in name -> ReelFamily.Instagram
-            ".youtube" in name -> ReelFamily.YouTube
+            // YouTube Music and YouTube Kids contain ".youtube." in the middle;
+            // official and patched YouTube clients end with ".youtube".
+            name.endsWith(".youtube") -> ReelFamily.YouTube
             ".musically" in name || ".trill" in name || "tiktok" in name -> ReelFamily.TikTok
             else -> null
         }
@@ -89,11 +91,12 @@ internal fun reconcileReelSelection(
     } else {
         stored.split(",")
             .map { it.trim() }
-            .filter { it.isNotEmpty() }
+            .filter { it.isNotEmpty() && ReelApps.family(it) != null }
             .toSet()
     }
     val firstPass = seen == null
-    val previouslySeen = seen ?: saved
+    val previouslySeen = (seen ?: saved)
+        .filterTo(mutableSetOf()) { ReelApps.family(it) != null }
     val newcomers = installed.filter { packageName ->
         ReelApps.family(packageName) != null &&
             packageName !in previouslySeen &&

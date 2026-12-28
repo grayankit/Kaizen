@@ -137,7 +137,7 @@ class ReelDetectorTest {
         assertEquals(ReelFamily.YouTube, ReelApps.family("com.google.android.youtube"))
         assertEquals(ReelFamily.YouTube, ReelApps.family("app.morphe.android.youtube"))
         assertEquals(ReelFamily.YouTube, ReelApps.family("app.revanced.android.youtube"))
-        assertEquals(ReelFamily.YouTube, ReelApps.family("com.google.android.apps.youtube.music"))
+        assertNull(ReelApps.family("com.google.android.apps.youtube.music"))
         assertEquals(ReelFamily.TikTok, ReelApps.family("com.zhiliaoapp.musically"))
         assertEquals(ReelFamily.TikTok, ReelApps.family("com.zhiliaoapp.musically.go"))
         assertEquals(ReelFamily.TikTok, ReelApps.family("com.ss.android.ugc.trill"))
