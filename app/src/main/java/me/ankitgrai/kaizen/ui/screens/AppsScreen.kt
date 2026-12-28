@@ -206,10 +206,7 @@ fun AppsScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            ScreenHeader(
-                title = "Apps",
-                subtitle = "See where your day went, app by app.",
-            )
+            ScreenHeader(title = "Apps")
         }
 
         item {
@@ -359,7 +356,7 @@ fun AppsScreen(
 
             uiState.error != null && uiState.installedApps.isEmpty() -> item {
                 PromptMessage(
-                    message = uiState.error ?: "Unable to load applications.",
+                    message = uiState.error ?: "Couldn't load apps.",
                     actionLabel = "Retry",
                     onAction = { usageViewModel.refresh() },
                     isError = true,
@@ -375,14 +372,14 @@ fun AppsScreen(
                 ) {
                     Text(
                         text = when {
-                            hiddenUnused && !hasFilters -> "No app usage yet today."
+                            hiddenUnused && !hasFilters -> "No usage yet today."
                             searchQuery.isNotBlank() && selectedCategory != "All" ->
                                 "No apps match \"$searchQuery\" in $selectedCategory."
                             searchQuery.isNotBlank() ->
                                 "No apps match \"$searchQuery\"."
                             selectedCategory != "All" ->
-                                "No apps in $selectedCategory yet."
-                            else -> "No apps found on this device."
+                                "No apps in $selectedCategory."
+                            else -> "No apps found."
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
@@ -394,7 +391,7 @@ fun AppsScreen(
                                 selectedCategory = "All"
                             },
                         ) {
-                            Text("Clear search and filters")
+                            Text("Clear filters")
                         }
                     }
                     if (hiddenUnused) {

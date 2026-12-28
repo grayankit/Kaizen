@@ -411,7 +411,7 @@ fun AppDetailsContent(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "${percentage.toInt()}% of your total app usage",
+                        text = "${percentage.toInt()}% of today's usage",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -551,7 +551,7 @@ private fun AppHourChart(
                 }
             }
             !hoursState.available -> Text(
-                text = "Hourly usage isn't available for this day.",
+                text = "Hourly data unavailable.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> {
@@ -623,9 +623,9 @@ private fun AppHistoryChart(
             }
             days.none { it.millis > 0L } -> Text(
                 text = if (days.none { it.recorded }) {
-                    "No recorded usage for this period."
+                    "No usage recorded."
                 } else {
-                    "No screen time recorded for this period."
+                    "No screen time recorded."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -663,7 +663,7 @@ private fun AppHistoryChart(
 }
 
 private fun appDaySubtitle(day: AppHistoryDay, today: LocalDate): String = when {
-    !day.recorded -> "No usage data saved"
+    !day.recorded -> "No data saved"
     day.date == today -> "Today's screen time"
     else -> "Screen time"
 }

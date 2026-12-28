@@ -98,13 +98,13 @@ fun ReelCountCard(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Enable the accessibility service to count reel swipes on this device.",
+                            text = "Needs the accessibility service.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(onClick = onSetupReels) {
-                            Text("Set up reel counting")
+                            Text("Set up counting")
                         }
                     } else {
                         Spacer(modifier = Modifier.height(12.dp))

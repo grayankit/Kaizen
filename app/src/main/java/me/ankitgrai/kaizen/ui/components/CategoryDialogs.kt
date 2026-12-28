@@ -137,11 +137,6 @@ fun SelectCategoryDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                 )
-                Text(
-                    text = "Current: $currentCategory",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
             }
         },
         text = {
@@ -216,7 +211,7 @@ fun SelectCategoryDialog(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "New category…",
+                        text = "New category",
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.primary,
                         fontWeight = FontWeight.Medium,

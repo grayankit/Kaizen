@@ -79,7 +79,7 @@ internal fun HistoryMostUsedCard(
             MostUsedApps(
                 apps = periodAppsState.apps,
                 isLoading = !ready || periodAppsState.isLoading,
-                emptyText = "No app usage recorded for this period.",
+                emptyText = "No usage recorded.",
                 onAppClick = { app ->
                     if (app.packageName.isNotBlank()) onAppClick(app.packageName)
                 },

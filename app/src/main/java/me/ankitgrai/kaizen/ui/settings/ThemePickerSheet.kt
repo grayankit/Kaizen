@@ -109,12 +109,6 @@ internal fun ThemePickerSheet(
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
                 )
-                Text(
-                    text = "Current: ${selected.label}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
             }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),

@@ -150,23 +150,17 @@ internal fun HistoryHeatmapCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Calendar heatmap",
-                    modifier = Modifier.semantics { heading() },
-                    color = scheme.onSurface,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = if (showMonth) "Monthly intensity" else "Last 12 weeks",
-                    color = scheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                )
-            }
+            Text(
+                text = "Calendar",
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+                color = scheme.onSurface,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             if (!isLoading && error == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SelectableChip(
@@ -257,7 +251,7 @@ internal fun HistoryHeatmapCard(
                     HeatmapLegend()
                     if (showMonth) {
                         Text(
-                            text = "Tap a day to open its Day view",
+                            text = "Tap a day",
                             color = scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -268,7 +262,7 @@ internal fun HistoryHeatmapCard(
                             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                         ) {
                             Text(
-                                text = "Pick a day in Month view",
+                                text = "Pick a day",
                                 style = MaterialTheme.typography.labelLarge,
                             )
                         }

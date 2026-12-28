@@ -48,7 +48,7 @@ fun UsageAccessPrompt(
     modifier: Modifier = Modifier,
 ) {
     PromptMessage(
-        message = "Usage access is required to read screen time.",
+        message = "Usage access is needed.",
         actionLabel = "Grant access",
         onAction = onGrantAccess,
         modifier = modifier,
@@ -58,7 +58,7 @@ fun UsageAccessPrompt(
 @Composable
 fun ScreenHeader(
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -72,11 +72,13 @@ fun ScreenHeader(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
-        Text(
-            text = subtitle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-        )
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                text = subtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 

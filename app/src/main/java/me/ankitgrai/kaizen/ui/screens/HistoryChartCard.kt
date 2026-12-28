@@ -195,7 +195,7 @@ private fun DayHistoryBody(
     }
     if (!hoursAvailable) {
         Text(
-            text = "Hourly usage isn't available for this day.",
+            text = "Hourly data unavailable.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         return
@@ -238,9 +238,9 @@ private fun PeriodHistoryBody(
     if (chartDays.none { it.recorded && it.totalUsageMillis > 0L }) {
         Text(
             text = if (chartDays.none { it.recorded }) {
-                "No recorded usage for this period."
+                "No usage recorded."
             } else {
-                "No screen time recorded for this period."
+                "No screen time recorded."
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -263,7 +263,7 @@ private fun PeriodHistoryBody(
 }
 
 private fun dayDetailSubtitle(day: DailyDeviceUsage, today: LocalDate): String = when {
-    !day.recorded -> "No usage data saved"
+    !day.recorded -> "No data saved"
     day.date == today -> "Today's screen time"
     else -> "Screen time"
 }

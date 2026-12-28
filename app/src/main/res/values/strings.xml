@@ -9,7 +9,7 @@
     <string name="widget_reels_today">Reels today</string>
     <string name="widget_counting_off">Counting is off</string>
     <string name="reel_accessibility_label">Reel counter</string>
-    <string name="reel_accessibility_description">Counts each swipe to a new video in Instagram, YouTube, and TikTok, including patched YouTube. Checks view ids to tell the Shorts player from the home feed. Does not read captions, names, or messages, and does not block anything.</string>
+    <string name="reel_accessibility_description">Counts reel and Shorts swipes in Instagram, YouTube (including patched), and TikTok. Doesn\'t read captions, names, or messages.</string>
     <string name="shortcut_overview_short">Overview</string>
     <string name="shortcut_overview_long">Open Overview</string>
     <string name="shortcut_history_short">History</string>

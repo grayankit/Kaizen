@@ -291,13 +291,13 @@ private fun ReelCountingOffCard(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Enable the accessibility service to count reel swipes on this device.",
+                text = "Needs the accessibility service.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(12.dp))
             Button(onClick = onSetupReels) {
-                Text("Set up reel counting")
+                Text("Set up counting")
             }
         }
     }
@@ -311,7 +311,7 @@ private fun ReelHoursUnavailable() {
         colors = CardDefaults.cardColors(containerColor = chartSurfaceColor()),
     ) {
         Text(
-            text = "Hourly reel counts aren't available for this day.",
+            text = "Hourly data unavailable.",
             modifier = Modifier.padding(20.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -373,7 +373,7 @@ private fun ReelHourChart(
             if (partial) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Earlier swipes weren't saved by hour.",
+                    text = "Earlier hours weren't saved.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -414,7 +414,7 @@ private fun ReelTrendChart(
             if (periodTotal == 0) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "No reel swipes counted for this period.",
+                    text = "No reel swipes counted.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

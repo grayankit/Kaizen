@@ -209,9 +209,9 @@ fun ManageCategoriesScreen(
             text = {
                 Text(
                     if (appCount > 0) {
-                        "This will remove the category. $appCount apps assigned to it will revert to their default category."
+                        "$appCount apps will move to their default category."
                     } else {
-                        "Are you sure you want to delete this custom category?"
+                        "This removes the category."
                     }
                 )
             },
@@ -447,7 +447,7 @@ fun ManageCategoriesScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No apps match the selected criteria.",
+                            text = "No apps match.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = scheme.onSurfaceVariant,
                         )

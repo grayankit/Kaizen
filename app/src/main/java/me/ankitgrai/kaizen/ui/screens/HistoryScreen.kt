@@ -142,10 +142,7 @@ fun HistoryContent(
                 .padding(tabScreenPadding()),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            ScreenHeader(
-                title = "History",
-                subtitle = "Patterns across days, weeks, and months.",
-            )
+            ScreenHeader(title = "History")
             if (!hasUsageAccess) {
                 UsageAccessPrompt(onGrantAccess = onGrantAccess)
             } else {
@@ -162,7 +159,7 @@ fun HistoryContent(
                             recordedEmpty = period.recordedDays.isEmpty(),
                             loading = historyState.isLoading && historyState.days.isEmpty(),
                             error = historyState.error,
-                            loadingCaption = "Fetching device usage",
+                            loadingCaption = "Fetching usage",
                         )
                     },
                 )

@@ -235,6 +235,6 @@ private fun periodSummaryCaption(
 ): String {
     if (loading) return loadingCaption
     if (error != null) return error
-    if (recordedEmpty) return "No recorded usage available for this period"
-    return "Average per recorded day: ${formatDuration(averageMillis)}"
+    if (recordedEmpty) return "No usage recorded"
+    return "Daily average: ${formatDuration(averageMillis)}"
 }
