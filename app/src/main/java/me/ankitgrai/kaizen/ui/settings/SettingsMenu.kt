@@ -120,8 +120,10 @@ internal fun SettingsMenuRow(
     trailing: (@Composable () -> Unit)? = null,
     toggleChecked: Boolean? = null,
     onToggle: ((Boolean) -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val contentAlpha = if (enabled) 1f else 0.55f
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -130,9 +132,14 @@ internal fun SettingsMenuRow(
                     onToggle != null -> Modifier.roundedToggleable(
                         shape = MenuShape,
                         checked = toggleChecked == true,
+                        enabled = enabled,
                         onCheckedChange = onToggle,
                     )
-                    onClick != null -> Modifier.roundedClickable(MenuShape, onClick = onClick)
+                    onClick != null -> Modifier.roundedClickable(
+                        MenuShape,
+                        enabled = enabled,
+                        onClick = onClick,
+                    )
                     else -> Modifier
                 },
             )
@@ -146,7 +153,8 @@ internal fun SettingsMenuRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = scheme.primary,
+                tint = (if (enabled) scheme.primary else scheme.onSurfaceVariant)
+                    .copy(alpha = contentAlpha),
                 modifier = Modifier.size(22.dp),
             )
             Spacer(modifier = Modifier.width(16.dp))
@@ -155,6 +163,7 @@ internal fun SettingsMenuRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
+                color = scheme.onSurface.copy(alpha = contentAlpha),
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -164,7 +173,7 @@ internal fun SettingsMenuRow(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant.copy(alpha = contentAlpha),
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -185,6 +194,7 @@ internal fun SettingsMenuSwitch(
     onCheckedChange: (Boolean) -> Unit,
     icon: ImageVector? = null,
     leading: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     SettingsMenuRow(
         icon = icon,
@@ -194,10 +204,12 @@ internal fun SettingsMenuSwitch(
         toggleChecked = checked,
         onToggle = onCheckedChange,
         leading = leading,
+        enabled = enabled,
         trailing = {
             Switch(
                 checked = checked,
                 onCheckedChange = null,
+                enabled = enabled,
             )
         },
     )

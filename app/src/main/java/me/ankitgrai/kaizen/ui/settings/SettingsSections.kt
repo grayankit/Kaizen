@@ -52,7 +52,7 @@ internal fun ScreenTimeTargetRow(
 ) {
     SettingsActionRow(
         title = "Daily target",
-        subtitle = "Your goal for today's screen time",
+        subtitle = "Today's goal",
         action = formatScreenTimeTarget(minutes),
         onClick = onClick,
     )
@@ -89,7 +89,7 @@ internal fun WidgetOpacityRow(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Lets your wallpaper show through the widgets. Text stays solid.",
+                    text = "Wallpaper shows through. Text stays solid.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                 )
@@ -293,17 +293,11 @@ internal fun ScreenTimeTargetDialog(
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                Text(
-                    text = "The ring on Overview compares today's usage with this target.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Slider(
                     value = minutes.toFloat(),
                     onValueChange = { minutes = snapTargetMinutes(it) },
                     valueRange = ScreenTimeSettings.MIN_TARGET_MINUTES.toFloat()..
                         ScreenTimeSettings.MAX_TARGET_MINUTES.toFloat(),
-                    steps = ScreenTimeSettings.sliderSteps,
                     modifier = Modifier.semantics {
                         contentDescription = "Daily target"
                     },

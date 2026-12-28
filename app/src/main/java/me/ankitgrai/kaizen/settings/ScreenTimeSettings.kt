@@ -76,9 +76,6 @@ class ScreenTimeSettings(context: Context) {
         const val MAX_TARGET_MINUTES = 12 * 60
         const val STEP_MINUTES = 30
 
-        val sliderSteps: Int
-            get() = (MAX_TARGET_MINUTES - MIN_TARGET_MINUTES) / STEP_MINUTES - 1
-
         private const val PREFS_NAME = "kaizen_screen_time"
         private const val KEY_TARGET_MINUTES = "daily_target_minutes"
         private const val KEY_REEL_APPS = "reel_apps"
@@ -152,7 +149,7 @@ class ScreenTimeSettings(context: Context) {
             if (stored == null) return ReelApps.official + ReelApps.knownPatched
             return stored.split(",")
                 .map { it.trim() }
-                .filter { it.isNotEmpty() }
+                .filter { it.isNotEmpty() && ReelApps.family(it) != null }
                 .toSet()
         }
     }
