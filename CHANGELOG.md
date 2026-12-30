@@ -2,6 +2,16 @@
 
 All notable changes to Kaizen are documented here. Each GitHub release uses the section for its tag as the release notes.
 
+## [0.4.3] - 2026-12-30
+
+### Added
+- Target lines on usage and reel charts in both Line and Bar styles, with scale headroom so daily targets remain readable.
+- Weekly check-in card in History comparing this week so far with the previous week across average screen time, pickups, reel swipes, and most-used app.
+
+### Changed
+- Refined the Overview Pickups card into a compact summary with an icon, emphasized values, and a layout that adapts cleanly at enlarged text sizes.
+- Charts now trace their data on entry or period change, bars grow from the baseline, and pickup counts tick to updated values; selection changes stay still and the system Remove animations setting is respected.
+
 ## [0.4.2] - 2026-12-28
 
 ### Added
