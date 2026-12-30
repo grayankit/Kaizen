@@ -13,8 +13,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,7 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -30,8 +33,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import me.ankitgrai.kaizen.domain.formatGoalDuration
 import me.ankitgrai.kaizen.domain.formatPickupTime
@@ -49,11 +55,18 @@ fun PickupMetricsCard(
     averageDays: Int? = null,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
     val locale = LocalLocale.current.platformLocale
-    val stacked = LocalDensity.current.fontScale >= 1.15f
+    val scheme = MaterialTheme.colorScheme
     val firstPickup = formatPickupTime(firstPickupMinute, locale)
-    val averageLabel = averageDays?.let { if (it >= 7) "7-DAY AVG" else "$it-DAY AVG" } ?: "AVG"
+    val averageLabel = averageDays?.let {
+        if (it >= 7) "7-day average" else "$it-day average"
+    } ?: "Average"
+    val todayLine = pickupTodayLine(
+        unlocks = unlocks,
+        firstPickup = firstPickup.takeIf { firstPickupMinute != null },
+        muted = scheme.onSurfaceVariant,
+    )
+    val averageText = averageUnlocks7d?.let { "$averageLabel: $it per day" } ?: "$averageLabel: —"
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -63,115 +76,60 @@ fun PickupMetricsCard(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = "Pickups",
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            if (stacked) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PickupMetricRow("TODAY", unlocks?.toString() ?: "—")
-                    PickupMetricRow("FIRST PICKUP", firstPickup)
-                    PickupMetricRow(averageLabel, averageUnlocks7d?.toString() ?: "—")
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PickupMetric(
-                        label = "TODAY",
-                        value = unlocks?.toString() ?: "—",
-                        modifier = Modifier.weight(1f),
-                    )
-                    PickupDivider()
-                    PickupMetric(
-                        label = "FIRST PICKUP",
-                        value = firstPickup,
-                        modifier = Modifier.weight(1f),
-                    )
-                    PickupDivider()
-                    PickupMetric(
-                        label = averageLabel,
-                        value = averageUnlocks7d?.toString() ?: "—",
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.TouchApp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Pickups",
+                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = todayLine,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = averageText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
     }
 }
 
-@Composable
-private fun PickupMetric(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+private fun pickupTodayLine(
+    unlocks: Int?,
+    firstPickup: String?,
+    muted: Color,
+) = buildAnnotatedString {
+    when {
+        unlocks == null -> append("No pickup data today")
+        unlocks == 0 -> append("No pickups today")
+        else -> {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                append(unlocks.toString())
+            }
+            append(if (unlocks == 1) " pickup today" else " pickups today")
+            if (firstPickup != null) {
+                withStyle(SpanStyle(color = muted)) { append(" · first at ") }
+                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                    append(firstPickup)
+                }
+            }
+        }
     }
-}
-
-@Composable
-private fun PickupMetricRow(
-    label: String,
-    value: String,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun PickupDivider() {
-    Box(
-        modifier = Modifier
-            .padding(horizontal = 8.dp)
-            .width(1.dp)
-            .height(34.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-    )
 }
 
 @Composable
