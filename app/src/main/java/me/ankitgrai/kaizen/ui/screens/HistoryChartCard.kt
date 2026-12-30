@@ -30,6 +30,7 @@ import me.ankitgrai.kaizen.domain.formatShortDayMonth
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.formatWeekdayShort
 import me.ankitgrai.kaizen.domain.isFutureHour
+import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
 import me.ankitgrai.kaizen.ui.components.HourUsageDetail
 import me.ankitgrai.kaizen.ui.components.HourlyUsageChart
 import me.ankitgrai.kaizen.ui.design.BarChartStyle
@@ -57,6 +58,7 @@ internal fun HistoryChartCard(
     onDaySelected: (LocalDate) -> Unit,
     onRetry: () -> Unit = {},
 ) {
+    val targetUsageMillis = LocalScreenTimeSettings.current?.targetMillis
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -85,6 +87,7 @@ internal fun HistoryChartCard(
             onHourSelected = onHourSelected,
             onDaySelected = onDaySelected,
             onRetry = onRetry,
+            targetUsageMillis = targetUsageMillis,
         )
     }
 }
@@ -109,6 +112,7 @@ private fun HistoryChartBody(
     onHourSelected: (Int) -> Unit,
     onDaySelected: (LocalDate) -> Unit,
     onRetry: () -> Unit,
+    targetUsageMillis: Long?,
 ) {
     if (historyState.isLoading && historyState.days.isEmpty()) {
         CenteredProgress(height = 150.dp)
@@ -140,6 +144,7 @@ private fun HistoryChartBody(
             today = today,
             period = selectedPeriod,
             locale = locale,
+            targetUsageMillis = targetUsageMillis,
             onDaySelected = onDaySelected,
         )
     }
@@ -233,6 +238,7 @@ private fun PeriodHistoryBody(
     today: LocalDate,
     period: UsagePeriod,
     locale: Locale,
+    targetUsageMillis: Long?,
     onDaySelected: (LocalDate) -> Unit,
 ) {
     if (chartDays.none { it.recorded && it.totalUsageMillis > 0L }) {
@@ -252,6 +258,7 @@ private fun PeriodHistoryBody(
         selectedDate = selectedDay?.date,
         today = today,
         period = period,
+        targetUsageMillis = targetUsageMillis,
         onDaySelected = onDaySelected,
     )
     val day = selectedDay ?: return
@@ -278,6 +285,7 @@ private fun HistoryUsageChart(
     selectedDate: LocalDate?,
     today: LocalDate,
     period: UsagePeriod,
+    targetUsageMillis: Long?,
     onDaySelected: (LocalDate) -> Unit,
 ) {
     val locale = LocalLocale.current.platformLocale
@@ -308,5 +316,6 @@ private fun HistoryUsageChart(
         onSelected = { onDaySelected(LocalDate.parse(it)) },
         lineStyle = LineChartStyle.History,
         barStyle = BarChartStyle.HistoryDays,
+        targetValue = targetUsageMillis?.toFloat(),
     )
 }

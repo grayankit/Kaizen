@@ -92,6 +92,7 @@ fun SelectableLineChart(
     modifier: Modifier = Modifier,
     onSelected: ((String) -> Unit)? = null,
     style: LineChartStyle = LineChartStyle.History,
+    targetValue: Float? = null,
 ) {
     if (entries.isEmpty()) return
 
@@ -103,11 +104,13 @@ fun SelectableLineChart(
     }
     val selectedColor = chartSelectedColor(scheme)
     val selectedIndex = entries.indexOfFirst { it.id == selectedId }
-    val maxValue = entries
+    val dataMax = entries
         .filter { it.available }
         .maxOfOrNull { it.value }
-        ?.coerceAtLeast(1f)
         ?: 1f
+    val maxValue = chartMaxValue(dataMax, targetValue)
+    val target = targetValue?.takeIf { it > 0f }
+    val targetColor = scheme.onSurfaceVariant.copy(alpha = 0.45f)
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val itemWidth = maxOf(maxWidth / entries.size, MinLineTarget)
@@ -224,6 +227,13 @@ fun SelectableLineChart(
                         }
                     }
 
+                    if (target != null) {
+                        drawTargetLine(
+                            y = y(target),
+                            color = targetColor,
+                        )
+                    }
+
                     if (selectedIndex in entries.indices && entries[selectedIndex].available) {
                         val selectedX = x(selectedIndex)
                         drawLine(
@@ -321,6 +331,7 @@ fun SelectableUsageChart(
     onSelected: ((String) -> Unit)? = null,
     lineStyle: LineChartStyle = LineChartStyle.History,
     barStyle: BarChartStyle = BarChartStyle.HistoryDays,
+    targetValue: Float? = null,
 ) {
     val style = LocalGraphSettings.current?.style ?: GraphStyle.Line
     if (style == GraphStyle.Line) {
@@ -330,6 +341,7 @@ fun SelectableUsageChart(
             modifier = modifier,
             onSelected = onSelected,
             style = lineStyle,
+            targetValue = targetValue,
         )
     } else {
         SelectableBarChart(
@@ -348,6 +360,7 @@ fun SelectableUsageChart(
             modifier = modifier,
             onSelected = onSelected,
             style = barStyle,
+            targetValue = targetValue,
         )
     }
 }

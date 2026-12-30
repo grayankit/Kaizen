@@ -419,6 +419,7 @@ fun WeeklyUsageCard(
 ) {
     val today = rememberToday()
     val locale = LocalLocale.current.platformLocale
+    val targetUsageMillis = LocalScreenTimeSettings.current?.targetMillis
 
     val (week, selectedDay) = remember(days, selectedDate, today) {
         val byDate = days.associateBy { it.date }
@@ -485,6 +486,7 @@ fun WeeklyUsageCard(
                         onSelected = { onDaySelected(LocalDate.parse(it)) },
                         lineStyle = LineChartStyle.OverviewWeek,
                         barStyle = BarChartStyle.OverviewWeek,
+                        targetValue = targetUsageMillis?.toFloat(),
                     )
 
                     Text(

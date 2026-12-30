@@ -46,6 +46,8 @@ import me.ankitgrai.kaizen.domain.formatHourRange
 import me.ankitgrai.kaizen.domain.formatWeekdayAbbrev
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.isFutureHour
+import me.ankitgrai.kaizen.settings.GoalSettings
+import me.ankitgrai.kaizen.settings.LocalGoalSettings
 import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
 import me.ankitgrai.kaizen.ui.components.HourlyUsageChart
 import me.ankitgrai.kaizen.ui.components.PeriodControls
@@ -69,6 +71,8 @@ fun ReelDetailScreen(
     val reelDays by usageViewModel.reelDays.collectAsStateWithLifecycle()
     val reelHours by usageViewModel.reelHours.collectAsStateWithLifecycle()
     val reelApps = LocalScreenTimeSettings.current?.reelApps ?: emptySet()
+    val reelTargetSwipes = LocalGoalSettings.current?.reelTargetSwipes
+        ?: GoalSettings.DEFAULT_REEL_TARGET
     val today = rememberToday()
     val locale = LocalLocale.current.platformLocale
     val context = LocalContext.current
@@ -171,6 +175,7 @@ fun ReelDetailScreen(
                     countingEnabled = countingEnabled,
                     selectedDate = pager.selectedDate,
                     today = today,
+                    targetSwipes = reelTargetSwipes,
                     onDaySelected = { pager.selectDate(it) },
                 )
             }
@@ -390,6 +395,7 @@ private fun ReelTrendChart(
     countingEnabled: Boolean,
     selectedDate: LocalDate,
     today: LocalDate,
+    targetSwipes: Int,
     onDaySelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -447,6 +453,7 @@ private fun ReelTrendChart(
                 } else {
                     BarChartStyle.ReelWeek
                 },
+                targetValue = targetSwipes.toFloat(),
             )
             if (selected != null) {
                 Spacer(modifier = Modifier.height(16.dp))

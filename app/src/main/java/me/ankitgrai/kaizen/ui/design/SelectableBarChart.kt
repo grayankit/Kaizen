@@ -3,6 +3,7 @@ package me.ankitgrai.kaizen.ui.design
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -171,12 +172,15 @@ fun SelectableBarChart(
     modifier: Modifier = Modifier,
     onSelected: ((String) -> Unit)? = null,
     style: BarChartStyle = BarChartStyle.HistoryDays,
+    targetValue: Float? = null,
 ) {
-    val maxValue = entries.maxOfOrNull { it.value }?.coerceAtLeast(1f) ?: 1f
+    val dataMax = entries.maxOfOrNull { it.value } ?: 1f
+    val maxValue = chartMaxValue(dataMax, targetValue)
+    val target = targetValue?.takeIf { it > 0f }
     if (style.layout == BarLayout.Stacked) {
-        StackedChart(entries, selectedId, onSelected, style, maxValue, modifier)
+        StackedChart(entries, selectedId, onSelected, style, maxValue, target, modifier)
     } else {
-        PlotChart(entries, selectedId, onSelected, style, maxValue, modifier)
+        PlotChart(entries, selectedId, onSelected, style, maxValue, target, modifier)
     }
 }
 
@@ -189,6 +193,7 @@ private fun StackedChart(
     onSelected: ((String) -> Unit)?,
     style: BarChartStyle,
     maxValue: Float,
+    targetValue: Float?,
     modifier: Modifier,
 ) {
     BoxWithConstraints(
@@ -252,6 +257,21 @@ private fun StackedChart(
                     style = style,
                     maxValue = maxValue,
                     modifier = itemModifier,
+                )
+            }
+        }
+        if (targetValue != null) {
+            val targetColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+            val bottomInsetPx = with(density) {
+                (style.labelGap + style.labelHeight).toPx()
+            }
+            val targetBarHeightPx = with(density) { style.maxBarHeight.toPx() } *
+                (targetValue / maxValue).coerceIn(0f, 1f)
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawTargetLine(
+                    y = (size.height - bottomInsetPx - targetBarHeightPx)
+                        .coerceIn(0f, size.height),
+                    color = targetColor,
                 )
             }
         }
@@ -320,24 +340,33 @@ private fun PlotChart(
     onSelected: ((String) -> Unit)?,
     style: BarChartStyle,
     maxValue: Float,
+    targetValue: Float?,
     modifier: Modifier,
 ) {
     if (!style.scrollable) {
-        Row(
-            modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(style.itemSpacing),
-            verticalAlignment = Alignment.Top,
-        ) {
-            entries.forEach { entry ->
-                PlotBar(
-                    entry = entry,
-                    selected = entry.id == selectedId,
-                    onSelected = onSelected,
-                    style = style,
-                    maxValue = maxValue,
-                    modifier = Modifier.weight(1f),
-                )
+        Box(modifier = modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(style.itemSpacing),
+                verticalAlignment = Alignment.Top,
+            ) {
+                entries.forEach { entry ->
+                    PlotBar(
+                        entry = entry,
+                        selected = entry.id == selectedId,
+                        onSelected = onSelected,
+                        style = style,
+                        maxValue = maxValue,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
+            PlotTargetLine(
+                style = style,
+                maxValue = maxValue,
+                targetValue = targetValue,
+                modifier = Modifier.matchParentSize(),
+            )
         }
         return
     }
@@ -360,25 +389,57 @@ private fun PlotChart(
                 scrollState.animateScrollTo(target.coerceIn(0, scrollState.maxValue))
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(scrollState),
-            verticalAlignment = Alignment.Top,
-        ) {
-            entries.forEach { entry ->
-                PlotBar(
-                    entry = entry,
-                    selected = entry.id == selectedId,
-                    onSelected = onSelected,
-                    style = style,
-                    maxValue = maxValue,
-                    modifier = Modifier.width(itemWidth),
-                )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(scrollState),
+                verticalAlignment = Alignment.Top,
+            ) {
+                entries.forEach { entry ->
+                    PlotBar(
+                        entry = entry,
+                        selected = entry.id == selectedId,
+                        onSelected = onSelected,
+                        style = style,
+                        maxValue = maxValue,
+                        modifier = Modifier.width(itemWidth),
+                    )
+                }
             }
+            PlotTargetLine(
+                style = style,
+                maxValue = maxValue,
+                targetValue = targetValue,
+                modifier = Modifier.matchParentSize(),
+            )
         }
     }
 }
+
+@Composable
+private fun PlotTargetLine(
+    style: BarChartStyle,
+    maxValue: Float,
+    targetValue: Float?,
+    modifier: Modifier = Modifier,
+) {
+    val target = targetValue ?: return
+    val density = LocalDensity.current
+    val targetColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val lineY = with(density) {
+        (PlotTopPadding + style.chartHeight -
+            style.maxBarHeight * (target / maxValue).coerceIn(0f, 1f)).toPx()
+    }
+    Canvas(modifier = modifier) {
+        drawTargetLine(
+            y = lineY.coerceIn(0f, size.height),
+            color = targetColor,
+        )
+    }
+}
+
+private val PlotTopPadding = 6.dp
 
 @Composable
 private fun PlotBar(
@@ -411,7 +472,7 @@ private fun PlotBar(
                     Color.Transparent
                 },
             )
-            .padding(horizontal = 2.dp, vertical = 6.dp),
+            .padding(horizontal = 2.dp, vertical = PlotTopPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
