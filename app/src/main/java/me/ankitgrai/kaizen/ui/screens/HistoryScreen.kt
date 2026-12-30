@@ -33,6 +33,7 @@ import me.ankitgrai.kaizen.data.usage.DailyDeviceUsage
 import me.ankitgrai.kaizen.domain.UsagePeriod
 import me.ankitgrai.kaizen.domain.historyPeriod
 import me.ankitgrai.kaizen.domain.periodLabel
+import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
 import me.ankitgrai.kaizen.ui.components.KaizenPullToRefresh
 import me.ankitgrai.kaizen.ui.components.PeriodControls
 import me.ankitgrai.kaizen.ui.components.PeriodSummaryCard
@@ -46,6 +47,7 @@ import me.ankitgrai.kaizen.viewmodel.DayHoursUiState
 import me.ankitgrai.kaizen.viewmodel.HistoryUiState
 import me.ankitgrai.kaizen.viewmodel.PeriodAppsUiState
 import me.ankitgrai.kaizen.viewmodel.UsageViewModel
+import me.ankitgrai.kaizen.viewmodel.WeeklyCheckInUiState
 
 @Composable
 fun HistoryScreen(
@@ -56,12 +58,15 @@ fun HistoryScreen(
     val historyState by usageViewModel.historyState.collectAsStateWithLifecycle()
     val dayHoursState by usageViewModel.dayHoursState.collectAsStateWithLifecycle()
     val periodAppsState by usageViewModel.periodAppsState.collectAsStateWithLifecycle()
+    val weeklyCheckInState by usageViewModel.weeklyCheckInState.collectAsStateWithLifecycle()
     val isRefreshing by usageViewModel.isRefreshing.collectAsStateWithLifecycle()
+    val reelApps = LocalScreenTimeSettings.current?.reelApps ?: emptySet()
     val scope = rememberCoroutineScope()
     var refreshVersion by remember { mutableIntStateOf(0) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         usageViewModel.refresh()
+        usageViewModel.refreshWeeklyCheckIn(reelApps)
         scope.launch {
             usageViewModel.refreshHistory()
             refreshVersion++
@@ -74,8 +79,10 @@ fun HistoryScreen(
         historyState = historyState,
         dayHoursState = dayHoursState,
         periodAppsState = periodAppsState,
+        weeklyCheckInState = weeklyCheckInState,
         isRefreshing = isRefreshing,
         onRefresh = {
+            usageViewModel.refreshWeeklyCheckIn(reelApps)
             scope.launch {
                 usageViewModel.refreshAll()
                 refreshVersion++
@@ -95,6 +102,7 @@ fun HistoryContent(
     historyState: HistoryUiState,
     dayHoursState: DayHoursUiState = DayHoursUiState(),
     periodAppsState: PeriodAppsUiState = PeriodAppsUiState(),
+    weeklyCheckInState: WeeklyCheckInUiState = WeeklyCheckInUiState(),
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     onLoadDayHours: (LocalDate) -> Unit = {},
@@ -185,6 +193,10 @@ fun HistoryContent(
                     locale = locale,
                     onHourSelected = { selectedHour = it },
                     onDaySelected = { pager.selectDate(it) },
+                    onRetry = onRefresh,
+                )
+                HistoryWeeklyCheckInCard(
+                    state = weeklyCheckInState,
                     onRetry = onRefresh,
                 )
                 HistoryMostUsedCard(

@@ -5,6 +5,7 @@ import me.ankitgrai.kaizen.data.usage.DailyAppUsage
 import me.ankitgrai.kaizen.data.usage.DailyDeviceUsage
 import me.ankitgrai.kaizen.data.usage.HourlyAppUsage
 import me.ankitgrai.kaizen.data.usage.HourlyDeviceUsage
+import me.ankitgrai.kaizen.domain.WeeklyCheckIn
 import me.ankitgrai.kaizen.ui.components.AppUsage
 
 data class UsageUiState(
@@ -45,6 +46,12 @@ data class PeriodAppsUiState(
 data class HistoryUiState(
     val isLoading: Boolean = false,
     val days: List<DailyDeviceUsage> = emptyList(),
+    val error: String? = null,
+)
+
+data class WeeklyCheckInUiState(
+    val isLoading: Boolean = false,
+    val summary: WeeklyCheckIn? = null,
     val error: String? = null,
 )
 

@@ -3,6 +3,7 @@ package me.ankitgrai.kaizen.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +22,7 @@ import me.ankitgrai.kaizen.data.reel.ReelRepository
 import me.ankitgrai.kaizen.data.usage.AppUsageInfo
 import me.ankitgrai.kaizen.domain.AppCategory
 import me.ankitgrai.kaizen.domain.categorizeApp
+import me.ankitgrai.kaizen.domain.weeklyCheckIn
 import me.ankitgrai.kaizen.ui.components.AppUsage
 import me.ankitgrai.kaizen.ui.mapping.toAppUsage
 import me.ankitgrai.kaizen.ui.mapping.toUnusedApp
@@ -77,6 +79,10 @@ class UsageViewModel(
     private val _historyState = MutableStateFlow(HistoryUiState())
     val historyState: StateFlow<HistoryUiState> = _historyState.asStateFlow()
     private var historyLoad = 0
+
+    private val _weeklyCheckInState = MutableStateFlow(WeeklyCheckInUiState())
+    val weeklyCheckInState: StateFlow<WeeklyCheckInUiState> = _weeklyCheckInState.asStateFlow()
+    private var weeklyCheckInLoad = 0
 
     private val _dayHoursState = MutableStateFlow(DayHoursUiState())
     val dayHoursState: StateFlow<DayHoursUiState> = _dayHoursState.asStateFlow()
@@ -152,6 +158,12 @@ class UsageViewModel(
     fun refreshHistory(force: Boolean = false, days: Int = 90) {
         viewModelScope.launch {
             refreshHistoryNow(force, days)
+        }
+    }
+
+    fun refreshWeeklyCheckIn(enabledApps: Set<String>) {
+        viewModelScope.launch {
+            refreshWeeklyCheckInNow(enabledApps)
         }
     }
 
@@ -385,6 +397,50 @@ class UsageViewModel(
                     isLoading = false,
                     error = "Couldn't load usage data. Try again.",
                 )
+            }
+        }
+    }
+
+    private suspend fun refreshWeeklyCheckInNow(enabledApps: Set<String>) {
+        val load = ++weeklyCheckInLoad
+        _weeklyCheckInState.update { current ->
+            current.copy(isLoading = current.summary == null, error = null)
+        }
+        try {
+            val today = LocalDate.now()
+            val thisWeekStart = today.with(DayOfWeek.MONDAY)
+            val lastWeekStart = thisWeekStart.minusWeeks(1)
+            val lastWeekEnd = thisWeekStart.minusDays(1)
+            val deviceDays = repository.getDailyDeviceUsage(days = 90)
+            val metrics = repository.getDailyDeviceMetrics(days = 15)
+            val thisWeekApp = repository.getTopAppsBetween(thisWeekStart, today)
+                .maxByOrNull { it.totalTimeInForeground }
+                ?.appName
+            val lastWeekApp = repository.getTopAppsBetween(lastWeekStart, lastWeekEnd)
+                .maxByOrNull { it.totalTimeInForeground }
+                ?.appName
+            val reelDays = reelRepository.historyByDay(enabledApps)
+            val reelSwipesByDate = reelDays.mapValues { (_, counts) ->
+                counts.sumOf { it.count }
+            }
+            val summary = weeklyCheckIn(
+                today = today,
+                deviceDays = deviceDays,
+                metrics = metrics,
+                reelSwipesByDate = reelSwipesByDate,
+                thisWeekMostUsedApp = thisWeekApp,
+                lastWeekMostUsedApp = lastWeekApp,
+            )
+            if (load != weeklyCheckInLoad) return
+            _weeklyCheckInState.value = WeeklyCheckInUiState(summary = summary)
+        } catch (_: Exception) {
+            if (load == weeklyCheckInLoad) {
+                _weeklyCheckInState.update { current ->
+                    current.copy(
+                        isLoading = false,
+                        error = "Couldn't load weekly check-in. Try again.",
+                    )
+                }
             }
         }
     }
