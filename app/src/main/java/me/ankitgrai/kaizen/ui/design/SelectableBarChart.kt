@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -177,10 +178,29 @@ fun SelectableBarChart(
     val dataMax = entries.maxOfOrNull { it.value } ?: 1f
     val maxValue = chartMaxValue(dataMax, targetValue)
     val target = targetValue?.takeIf { it > 0f }
+    val revealState = rememberChartReveal(key = Unit, enabled = style.animate)
     if (style.layout == BarLayout.Stacked) {
-        StackedChart(entries, selectedId, onSelected, style, maxValue, target, modifier)
+        StackedChart(
+            entries,
+            selectedId,
+            onSelected,
+            style,
+            maxValue,
+            target,
+            revealState,
+            modifier,
+        )
     } else {
-        PlotChart(entries, selectedId, onSelected, style, maxValue, target, modifier)
+        PlotChart(
+            entries,
+            selectedId,
+            onSelected,
+            style,
+            maxValue,
+            target,
+            revealState,
+            modifier,
+        )
     }
 }
 
@@ -194,6 +214,7 @@ private fun StackedChart(
     style: BarChartStyle,
     maxValue: Float,
     targetValue: Float?,
+    reveal: State<Float>,
     modifier: Modifier,
 ) {
     BoxWithConstraints(
@@ -256,6 +277,7 @@ private fun StackedChart(
                     onSelected = onSelected,
                     style = style,
                     maxValue = maxValue,
+                    reveal = reveal,
                     modifier = itemModifier,
                 )
             }
@@ -285,9 +307,10 @@ private fun StackedBar(
     onSelected: ((String) -> Unit)?,
     style: BarChartStyle,
     maxValue: Float,
+    reveal: State<Float>,
     modifier: Modifier = Modifier,
 ) {
-    val barHeight = barHeight(entry, style, maxValue)
+    val barHeight = barHeight(entry, style, maxValue, reveal)
     val clickable = onSelected != null && entry.clickable
     Column(
         modifier = modifier
@@ -341,6 +364,7 @@ private fun PlotChart(
     style: BarChartStyle,
     maxValue: Float,
     targetValue: Float?,
+    reveal: State<Float>,
     modifier: Modifier,
 ) {
     if (!style.scrollable) {
@@ -357,6 +381,7 @@ private fun PlotChart(
                         onSelected = onSelected,
                         style = style,
                         maxValue = maxValue,
+                        reveal = reveal,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -403,6 +428,7 @@ private fun PlotChart(
                         onSelected = onSelected,
                         style = style,
                         maxValue = maxValue,
+                        reveal = reveal,
                         modifier = Modifier.width(itemWidth),
                     )
                 }
@@ -448,9 +474,10 @@ private fun PlotBar(
     onSelected: ((String) -> Unit)?,
     style: BarChartStyle,
     maxValue: Float,
+    reveal: State<Float>,
     modifier: Modifier,
 ) {
-    val barHeight = barHeight(entry, style, maxValue)
+    val barHeight = barHeight(entry, style, maxValue, reveal)
     val clickable = onSelected != null && entry.clickable
     val highlight = selected && style.palette == BarPalette.Accent
     Column(
@@ -512,7 +539,12 @@ private fun Modifier.barSemantics(
 }
 
 @Composable
-private fun barHeight(entry: BarEntry, style: BarChartStyle, maxValue: Float): Dp {
+private fun barHeight(
+    entry: BarEntry,
+    style: BarChartStyle,
+    maxValue: Float,
+    reveal: State<Float>,
+): Dp {
     val fraction = (entry.value / maxValue).coerceIn(0f, 1f)
     val target = when {
         entry.value > 0f && style.enforceMinOnPositive ->
@@ -520,6 +552,7 @@ private fun barHeight(entry: BarEntry, style: BarChartStyle, maxValue: Float): D
         entry.value > 0f -> (style.maxBarHeight.value * fraction).dp
         else -> style.minBarHeight
     }
+    if (!style.animate) return target
     val animated by animateDpAsState(
         targetValue = target,
         animationSpec = tween(
@@ -528,7 +561,7 @@ private fun barHeight(entry: BarEntry, style: BarChartStyle, maxValue: Float): D
         ),
         label = "usageBar",
     )
-    return if (style.animate) animated else target
+    return animated * reveal.value.coerceIn(0f, 1f)
 }
 
 @Composable

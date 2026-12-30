@@ -1,5 +1,8 @@
 package me.ankitgrai.kaizen.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +25,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -39,10 +49,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import kotlin.coroutines.coroutineContext
+import kotlin.math.roundToInt
 import me.ankitgrai.kaizen.domain.formatGoalDuration
 import me.ankitgrai.kaizen.domain.formatPickupTime
 import me.ankitgrai.kaizen.ui.theme.CHART_MIN_NON_TEXT_CONTRAST
 import me.ankitgrai.kaizen.ui.theme.CHART_SELECTED_CONTRAST
+import me.ankitgrai.kaizen.ui.theme.MotionTokens
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 import me.ankitgrai.kaizen.ui.theme.chartUsageTrackColor
 import me.ankitgrai.kaizen.ui.theme.ensureContrast
@@ -58,15 +71,20 @@ fun PickupMetricsCard(
     val locale = LocalLocale.current.platformLocale
     val scheme = MaterialTheme.colorScheme
     val firstPickup = formatPickupTime(firstPickupMinute, locale)
+    val animatedUnlocks = rememberAnimatedCount(target = unlocks ?: 0)
+    val animatedAverage = rememberAnimatedCount(target = averageUnlocks7d ?: 0)
     val averageLabel = averageDays?.let {
         if (it >= 7) "7-day average" else "$it-day average"
     } ?: "Average"
     val todayLine = pickupTodayLine(
         unlocks = unlocks,
+        animatedUnlocks = animatedUnlocks,
         firstPickup = firstPickup.takeIf { firstPickupMinute != null },
         muted = scheme.onSurfaceVariant,
     )
-    val averageText = averageUnlocks7d?.let { "$averageLabel: $it per day" } ?: "$averageLabel: —"
+    val averageText = averageUnlocks7d?.let {
+        "$averageLabel: $animatedAverage per day"
+    } ?: "$averageLabel: —"
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -109,8 +127,33 @@ fun PickupMetricsCard(
     }
 }
 
+@Composable
+private fun rememberAnimatedCount(target: Int): Int {
+    var animateOnFirstFrame by rememberSaveable { mutableStateOf(true) }
+    val count = remember {
+        Animatable(if (animateOnFirstFrame) 0f else target.toFloat())
+    }
+    LaunchedEffect(target) {
+        val motionScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+        if (motionScale <= 0f) {
+            count.snapTo(target.toFloat())
+        } else {
+            count.animateTo(
+                targetValue = target.toFloat(),
+                animationSpec = tween(
+                    durationMillis = MotionTokens.CountMs,
+                    easing = FastOutSlowInEasing,
+                ),
+            )
+        }
+        animateOnFirstFrame = false
+    }
+    return count.value.roundToInt()
+}
+
 private fun pickupTodayLine(
     unlocks: Int?,
+    animatedUnlocks: Int,
     firstPickup: String?,
     muted: Color,
 ) = buildAnnotatedString {
@@ -118,10 +161,11 @@ private fun pickupTodayLine(
         unlocks == null -> append("No pickup data today")
         unlocks == 0 -> append("No pickups today")
         else -> {
+            val shown = animatedUnlocks.coerceAtLeast(1)
             withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-                append(unlocks.toString())
+                append(shown.toString())
             }
-            append(if (unlocks == 1) " pickup today" else " pickups today")
+            append(if (shown == 1) " pickup today" else " pickups today")
             if (firstPickup != null) {
                 withStyle(SpanStyle(color = muted)) { append(" · first at ") }
                 withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {

@@ -111,6 +111,9 @@ fun SelectableLineChart(
     val maxValue = chartMaxValue(dataMax, targetValue)
     val target = targetValue?.takeIf { it > 0f }
     val targetColor = scheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val revealState = rememberChartReveal(
+        key = entries.map { Triple(it.id, it.value, it.available) },
+    )
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val itemWidth = maxOf(maxWidth / entries.size, MinLineTarget)
@@ -146,6 +149,7 @@ fun SelectableLineChart(
                         .width(contentWidth)
                         .height(style.chartHeight),
                 ) {
+                    val reveal = revealState.value.coerceIn(0f, 1f)
                     val top = style.selectedPointRadius.toPx() + 4.dp.toPx()
                     val bottom = size.height - style.selectedPointRadius.toPx() - 6.dp.toPx()
                     val plotHeight = (bottom - top).coerceAtLeast(1f)
@@ -157,7 +161,7 @@ fun SelectableLineChart(
                     if (selectedIndex in entries.indices) {
                         val highlightPad = 2.dp.toPx()
                         drawRoundRect(
-                            color = scheme.primary.copy(alpha = 0.12f),
+                            color = scheme.primary.copy(alpha = 0.12f * reveal),
                             topLeft = Offset(
                                 selectedIndex * itemWidthPx + highlightPad,
                                 0f,
@@ -177,6 +181,11 @@ fun SelectableLineChart(
                         strokeWidth = 1.dp.toPx(),
                     )
 
+                    val pointFadePx = itemWidthPx * 0.35f
+                    val firstX = x(0)
+                    val lastX = x(entries.lastIndex)
+                    val cutoffX = firstX + (lastX - firstX + pointFadePx) * reveal
+
                     val segments = mutableListOf<List<Int>>()
                     var current = mutableListOf<Int>()
                     entries.forEachIndexed { index, entry ->
@@ -191,39 +200,62 @@ fun SelectableLineChart(
 
                     segments.forEach { segment ->
                         if (segment.size >= 2) {
-                            val linePath = Path()
                             val first = segment.first()
-                            val last = segment.last()
-                            linePath.moveTo(x(first), y(entries[first].value))
-                            segment.drop(1).forEach { index ->
-                                linePath.lineTo(x(index), y(entries[index].value))
+                            val firstPointX = x(first)
+                            if (firstPointX > cutoffX) return@forEach
+                            val linePath = Path()
+                            linePath.moveTo(firstPointX, y(entries[first].value))
+                            var endX = firstPointX
+                            var done = false
+                            for (i in 0 until segment.size - 1) {
+                                if (done) break
+                                val a = segment[i]
+                                val b = segment[i + 1]
+                                val ax = x(a)
+                                val bx = x(b)
+                                val ay = y(entries[a].value)
+                                val by = y(entries[b].value)
+                                if (bx <= cutoffX) {
+                                    linePath.lineTo(bx, by)
+                                    endX = bx
+                                } else {
+                                    val t = ((cutoffX - ax) / (bx - ax).coerceAtLeast(0.001f))
+                                        .coerceIn(0f, 1f)
+                                    if (t > 0f) {
+                                        endX = ax + (bx - ax) * t
+                                        linePath.lineTo(endX, ay + (by - ay) * t)
+                                    }
+                                    done = true
+                                }
                             }
-                            val fillPath = Path().apply {
-                                addPath(linePath)
-                                lineTo(x(last), bottom)
-                                lineTo(x(first), bottom)
-                                close()
-                            }
-                            drawPath(
-                                path = fillPath,
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        lineColor.copy(alpha = 0.22f),
-                                        lineColor.copy(alpha = 0.02f),
+                            if (endX > firstPointX + 0.25f) {
+                                val fillPath = Path().apply {
+                                    addPath(linePath)
+                                    lineTo(endX, bottom)
+                                    lineTo(firstPointX, bottom)
+                                    close()
+                                }
+                                drawPath(
+                                    path = fillPath,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            lineColor.copy(alpha = 0.22f),
+                                            lineColor.copy(alpha = 0.02f),
+                                        ),
+                                        startY = top,
+                                        endY = bottom,
                                     ),
-                                    startY = top,
-                                    endY = bottom,
-                                ),
-                            )
-                            drawPath(
-                                path = linePath,
-                                color = lineColor,
-                                style = Stroke(
-                                    width = style.lineWidth.toPx(),
-                                    cap = StrokeCap.Round,
-                                    join = StrokeJoin.Round,
-                                ),
-                            )
+                                )
+                                drawPath(
+                                    path = linePath,
+                                    color = lineColor,
+                                    style = Stroke(
+                                        width = style.lineWidth.toPx(),
+                                        cap = StrokeCap.Round,
+                                        join = StrokeJoin.Round,
+                                    ),
+                                )
+                            }
                         }
                     }
 
@@ -236,32 +268,42 @@ fun SelectableLineChart(
 
                     if (selectedIndex in entries.indices && entries[selectedIndex].available) {
                         val selectedX = x(selectedIndex)
-                        drawLine(
-                            color = selectedColor.copy(alpha = 0.35f),
-                            start = Offset(selectedX, top),
-                            end = Offset(selectedX, bottom),
-                            strokeWidth = 1.dp.toPx(),
-                        )
+                        val selectedReveal =
+                            ((cutoffX - selectedX) / pointFadePx).coerceIn(0f, 1f)
+                        if (selectedReveal > 0f) {
+                            drawLine(
+                                color = selectedColor.copy(alpha = 0.35f * selectedReveal),
+                                start = Offset(selectedX, top),
+                                end = Offset(selectedX, bottom),
+                                strokeWidth = 1.dp.toPx(),
+                            )
+                        }
                     }
 
                     entries.forEachIndexed { index, entry ->
                         if (!entry.available) return@forEachIndexed
+                        val pointX = x(index)
+                        val pointReveal =
+                            ((cutoffX - pointX) / pointFadePx).coerceIn(0f, 1f)
+                        if (pointReveal <= 0f) return@forEachIndexed
                         val selected = index == selectedIndex
-                        val point = Offset(x(index), y(entry.value))
-                        val radius = if (selected) {
+                        val point = Offset(pointX, y(entry.value))
+                        val fullRadius = if (selected) {
                             style.selectedPointRadius.toPx()
                         } else {
                             style.pointRadius.toPx()
                         }
+                        val radius = fullRadius * (0.55f + 0.45f * pointReveal)
                         if (selected) {
                             drawCircle(
-                                color = cardColor,
+                                color = cardColor.copy(alpha = pointReveal),
                                 radius = radius + 2.dp.toPx(),
                                 center = point,
                             )
                         }
                         drawCircle(
-                            color = if (selected) selectedColor else lineColor,
+                            color = (if (selected) selectedColor else lineColor)
+                                .copy(alpha = pointReveal),
                             radius = radius,
                             center = point,
                         )
