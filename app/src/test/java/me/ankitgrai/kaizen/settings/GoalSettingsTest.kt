@@ -25,6 +25,25 @@ class GoalSettingsTest {
     }
 
     @Test
+    fun appGoalsRoundTripThroughJson() {
+        val goals = mapOf("com.instagram.android" to 30, "com.google.android.youtube" to 90)
+        val encoded = GoalSettings.encodeAppGoals(goals)
+
+        assertEquals(goals, GoalSettings.decodeAppGoals(encoded))
+    }
+
+    @Test
+    fun appGoalsDecoderDropsInvalidEntries() {
+        val raw = """{"com.instagram.android":60,"com.small":10,"com.text":"x","":30}"""
+        assertEquals(
+            mapOf("com.instagram.android" to 60),
+            GoalSettings.decodeAppGoals(raw),
+        )
+        assertTrue(GoalSettings.decodeAppGoals("not json").isEmpty())
+        assertTrue(GoalSettings.decodeAppGoals(null).isEmpty())
+    }
+
+    @Test
     fun goalAndReelTargetsSnapToStepsAndStayInRange() {
         assertEquals(30, snapGoalMinutes(10))
         assertEquals(90, snapGoalMinutes(80))

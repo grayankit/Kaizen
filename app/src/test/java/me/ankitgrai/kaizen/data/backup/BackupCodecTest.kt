@@ -1,5 +1,6 @@
 package me.ankitgrai.kaizen.data.backup
 
+import me.ankitgrai.kaizen.R
 import me.ankitgrai.kaizen.data.local.AppCategoryOverrideEntity
 import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
 import me.ankitgrai.kaizen.data.local.DailyAppUsageEntity
@@ -65,6 +66,7 @@ class BackupCodecTest {
             widgetOpacityPercent = 75,
             graphStyle = "bar",
             categoryGoals = mapOf("Social" to 60, "Study" to 120),
+            appGoals = mapOf("com.instagram.android" to 90),
             alerts = GoalAlertSettings(
                 alertsEnabled = true,
                 screenTimeAlert = false,
@@ -111,6 +113,7 @@ class BackupCodecTest {
 
         assertEquals("line", decoded.settings.graphStyle)
         assertEquals(emptyMap<String, Int>(), decoded.settings.categoryGoals)
+        assertEquals(emptyMap<String, Int>(), decoded.settings.appGoals)
         assertEquals(GoalAlertSettings(), decoded.settings.alerts)
         assertEquals(emptyList<DailyDeviceMetricsEntity>(), decoded.dailyDeviceMetrics)
     }
@@ -129,8 +132,23 @@ class BackupCodecTest {
 
         assertEquals("bar", decoded.settings.graphStyle)
         assertEquals(emptyMap<String, Int>(), decoded.settings.categoryGoals)
+        assertEquals(emptyMap<String, Int>(), decoded.settings.appGoals)
         assertEquals(GoalAlertSettings(), decoded.settings.alerts)
         assertEquals(emptyList<DailyDeviceMetricsEntity>(), decoded.dailyDeviceMetrics)
+    }
+
+    @Test
+    fun importsVersionThreeBackupsWithAppGoalDefaults() {
+        val encoded = BackupCodec.encode(sampleBackup())
+        val json = JsonParser.parseString(encoded).asJsonObject
+        json.addProperty("version", 3)
+        json.getAsJsonObject("settings").remove("appGoals")
+
+        val decoded = BackupCodec.decode(json.toString())
+
+        assertEquals(mapOf("Social" to 60, "Study" to 120), decoded.settings.categoryGoals)
+        assertEquals(emptyMap<String, Int>(), decoded.settings.appGoals)
+        assertEquals(true, decoded.settings.alerts.alertsEnabled)
     }
 
     @Test
@@ -151,21 +169,21 @@ class BackupCodecTest {
             val notBackup = assertThrows(BackupException::class.java) {
                 BackupCodec.decode(text)
             }
-            assertEquals("This file isn't a Kaizen backup.", notBackup.message)
+            assertEquals(R.string.backup_not_backup, notBackup.messageRes)
         }
 
         val newer = assertThrows(BackupException::class.java) {
-            BackupCodec.decode("""{"format":"kaizen-backup","version":4}""")
+            BackupCodec.decode("""{"format":"kaizen-backup","version":5}""")
         }
         assertEquals(
-            "This backup was created by a newer version of Kaizen and can't be imported.",
-            newer.message,
+            R.string.backup_newer,
+            newer.messageRes,
         )
 
         val broken = assertThrows(BackupException::class.java) {
             BackupCodec.decode("not json")
         }
-        assertEquals("The backup file is invalid or damaged.", broken.message)
+        assertEquals(R.string.backup_invalid, broken.messageRes)
     }
 
     @Test
@@ -230,7 +248,7 @@ class BackupCodecTest {
             val error = assertThrows(BackupException::class.java) {
                 BackupCodec.decode(BackupCodec.encode(backup))
             }
-            assertEquals("The backup file is invalid or damaged.", error.message)
+            assertEquals(R.string.backup_invalid, error.messageRes)
         }
     }
 
@@ -280,6 +298,9 @@ class BackupCodecTest {
             original.settings.copy(categoryGoals = mapOf("Missing" to 60)),
             original.settings.copy(categoryGoals = mapOf("Social" to 10)),
             original.settings.copy(categoryGoals = mapOf("Social" to 45)),
+            original.settings.copy(appGoals = mapOf("" to 60)),
+            original.settings.copy(appGoals = mapOf("com.instagram.android" to 10)),
+            original.settings.copy(appGoals = mapOf("com.instagram.android" to 45)),
             original.settings.copy(
                 alerts = GoalAlertSettings(reelTargetSwipes = 30),
             ),

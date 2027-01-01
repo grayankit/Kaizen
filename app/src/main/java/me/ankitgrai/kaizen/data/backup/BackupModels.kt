@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.data.backup
 
+import androidx.annotation.StringRes
+import me.ankitgrai.kaizen.data.LocalizedException
 import me.ankitgrai.kaizen.data.local.AppCategoryOverrideEntity
 import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
 import me.ankitgrai.kaizen.data.local.DailyAppUsageEntity
@@ -13,9 +15,9 @@ import me.ankitgrai.kaizen.data.local.ReelSessionEntity
 import me.ankitgrai.kaizen.settings.GoalAlertSettings
 
 const val BACKUP_FORMAT = "kaizen-backup"
-const val BACKUP_VERSION = 3
+const val BACKUP_VERSION = 4
 
-class BackupException(message: String) : Exception(message)
+class BackupException(@StringRes messageRes: Int) : LocalizedException(messageRes)
 
 data class BackupSettings(
     val screenTimeTargetMinutes: Int,
@@ -27,6 +29,7 @@ data class BackupSettings(
     val widgetOpacityPercent: Int,
     val graphStyle: String,
     val categoryGoals: Map<String, Int> = emptyMap(),
+    val appGoals: Map<String, Int> = emptyMap(),
     val alerts: GoalAlertSettings = GoalAlertSettings(),
 )
 

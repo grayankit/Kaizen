@@ -38,6 +38,7 @@ class CsvExportTest {
             widgetOpacityPercent = 100,
             graphStyle = "line",
             categoryGoals = mapOf("Social" to 60),
+            appGoals = mapOf("com.instagram.android" to 90),
         ),
     )
 
@@ -54,7 +55,7 @@ class CsvExportTest {
     @Test
     fun buildsOneTablePerExportGroup() {
         val tables = CsvExport.buildTables(sampleBackup())
-        assertEquals(11, tables.size)
+        assertEquals(12, tables.size)
         val device = tables.single { it.fileName == "daily_device_usage.csv" }
         assertEquals(listOf("date", "total_usage_millis", "total_usage_minutes"), device.headers)
         assertEquals(listOf("2026-12-24", "3600000", "60.00"), device.rows.single())
@@ -62,6 +63,11 @@ class CsvExportTest {
         assertEquals(listOf("2026-12-24", "12", "462"), metrics.rows.single())
         val goals = tables.single { it.fileName == "category_goals.csv" }
         assertEquals(listOf("Social", "60"), goals.rows.single())
+        val appGoals = tables.single { it.fileName == "app_goals.csv" }
+        assertEquals(
+            listOf("com.instagram.android", "90"),
+            appGoals.rows.single(),
+        )
     }
 
     @Test
@@ -80,7 +86,7 @@ class CsvExportTest {
     fun writesZipWithAllTables() {
         val output = ByteArrayOutputStream()
         val summary = CsvExport.writeZip(sampleBackup(), output)
-        assertEquals(11, summary.tableCount)
+        assertEquals(12, summary.tableCount)
         assertEquals(1, summary.trackedDays)
         val entries = mutableMapOf<String, String>()
         ZipInputStream(ByteArrayInputStream(output.toByteArray())).use { zip ->
@@ -89,9 +95,10 @@ class CsvExportTest {
                 entries[entry.name] = zip.readBytes().toString(Charsets.UTF_8)
             }
         }
-        assertEquals(11, entries.size)
+        assertEquals(12, entries.size)
         assertTrue(entries.getValue("daily_device_usage.csv").startsWith("date,total_usage_millis"))
         assertTrue(entries.getValue("daily_device_usage.csv").contains("2026-12-24,3600000,60.00"))
         assertTrue(entries.getValue("category_goals.csv").contains("Social,60"))
+        assertTrue(entries.getValue("app_goals.csv").contains("com.instagram.android,90"))
     }
 }

@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import me.ankitgrai.kaizen.R
 import me.ankitgrai.kaizen.alerts.GoalAlertScheduler
 import me.ankitgrai.kaizen.data.export.CsvExport
 import me.ankitgrai.kaizen.data.export.CsvExportSummary
@@ -39,7 +40,7 @@ class BackupRepository(context: Context) {
         val text = BackupCodec.encode(backup)
         withContext(Dispatchers.IO) {
             val output = appContext.contentResolver.openOutputStream(uri, "wt")
-                ?: throw BackupException("Couldn't open the selected file for writing.")
+                ?: throw BackupException(R.string.backup_open_write_failed)
             output.bufferedWriter(Charsets.UTF_8).use { writer -> writer.write(text) }
         }
         return backup
@@ -49,14 +50,14 @@ class BackupRepository(context: Context) {
         val backup = createBackup()
         return withContext(Dispatchers.IO) {
             val output = appContext.contentResolver.openOutputStream(uri, "wt")
-                ?: throw BackupException("Couldn't open the selected file for writing.")
+                ?: throw BackupException(R.string.backup_open_write_failed)
             output.use { stream -> CsvExport.writeZip(backup, stream) }
         }
     }
 
     suspend fun readFrom(uri: Uri): BackupFile = withContext(Dispatchers.IO) {
         val input = appContext.contentResolver.openInputStream(uri)
-            ?: throw BackupException("Couldn't open the selected file.")
+            ?: throw BackupException(R.string.backup_open_read_failed)
         val text = input.bufferedReader(Charsets.UTF_8).use { reader ->
             val builder = StringBuilder()
             val buffer = CharArray(8 * 1024)
@@ -64,9 +65,7 @@ class BackupRepository(context: Context) {
                 val count = reader.read(buffer)
                 if (count < 0) break
                 if (builder.length + count > MAX_BACKUP_CHARS) {
-                    throw BackupException(
-                        "The selected file is too large to be a Kaizen backup."
-                    )
+                    throw BackupException(R.string.backup_too_large)
                 }
                 builder.append(buffer, 0, count)
             }
@@ -170,6 +169,7 @@ class BackupRepository(context: Context) {
             widgetOpacityPercent = WidgetSettings.readOpacityPercent(appContext),
             graphStyle = GraphSettings.readStyle(appContext).storageKey,
             categoryGoals = GoalSettings.readCategoryGoals(appContext),
+            appGoals = GoalSettings.readAppGoals(appContext),
             alerts = GoalSettings.readAlerts(appContext),
         )
     }
@@ -194,6 +194,7 @@ class BackupRepository(context: Context) {
         GoalSettings.writeStoredSettings(
             context = appContext,
             categoryGoals = settings.categoryGoals,
+            appGoals = settings.appGoals,
             alerts = settings.alerts,
         )
         GoalAlertScheduler.sync(appContext)

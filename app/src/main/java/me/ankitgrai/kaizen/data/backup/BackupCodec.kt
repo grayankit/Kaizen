@@ -5,6 +5,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.time.LocalDate
+import me.ankitgrai.kaizen.R
 import me.ankitgrai.kaizen.data.local.AppCategoryOverrideEntity
 import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
 import me.ankitgrai.kaizen.data.local.DailyAppUsageEntity
@@ -27,10 +28,9 @@ import me.ankitgrai.kaizen.ui.theme.ThemeMode
 import me.ankitgrai.kaizen.widget.WidgetSettings
 
 object BackupCodec {
-    private const val NOT_BACKUP = "This file isn't a Kaizen backup."
-    private const val INVALID_BACKUP = "The backup file is invalid or damaged."
-    private const val NEWER_BACKUP =
-        "This backup was created by a newer version of Kaizen and can't be imported."
+    private val NOT_BACKUP = R.string.backup_not_backup
+    private val INVALID_BACKUP = R.string.backup_invalid
+    private val NEWER_BACKUP = R.string.backup_newer
 
     private val gson = GsonBuilder()
         .disableHtmlEscaping()
@@ -219,6 +219,14 @@ object BackupCodec {
                         }
                     )
                     add(
+                        "appGoals",
+                        JsonObject().apply {
+                            backup.settings.appGoals.toSortedMap().forEach { (packageName, minutes) ->
+                                addProperty(packageName, minutes)
+                            }
+                        }
+                    )
+                    add(
                         "alerts",
                         JsonObject().apply {
                             addProperty("enabled", backup.settings.alerts.alertsEnabled)
@@ -353,6 +361,11 @@ object BackupCodec {
             } else {
                 emptyMap()
             },
+            appGoals = if (version >= 4L) {
+                requireObject("appGoals").mapStringInt()
+            } else {
+                emptyMap()
+            },
             alerts = if (version >= 3L) {
                 val alerts = requireObject("alerts")
                 GoalAlertSettings(
@@ -474,6 +487,11 @@ object BackupCodec {
         if (settings.graphStyle !in GraphStyle.entries.map { it.storageKey }) invalid()
         settings.categoryGoals.forEach { (category, minutes) ->
             if (category !in availableCategories) invalid()
+            if (minutes !in GoalSettings.MIN_GOAL_MINUTES..GoalSettings.MAX_GOAL_MINUTES) invalid()
+            if (snapGoalMinutes(minutes) != minutes) invalid()
+        }
+        settings.appGoals.forEach { (packageName, minutes) ->
+            requirePackage(packageName)
             if (minutes !in GoalSettings.MIN_GOAL_MINUTES..GoalSettings.MAX_GOAL_MINUTES) invalid()
             if (snapGoalMinutes(minutes) != minutes) invalid()
         }

@@ -127,6 +127,13 @@ object CsvExport {
                     listOf(category, goal.toString())
                 },
             ),
+            CsvTable(
+                fileName = "app_goals.csv",
+                headers = listOf("package_name", "goal_minutes"),
+                rows = backup.settings.appGoals.toSortedMap().map { (packageName, goal) ->
+                    listOf(packageName, goal.toString())
+                },
+            ),
         )
     }
 

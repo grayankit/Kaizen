@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">kaizen</string>
+
+    <!-- Widgets and system entry points -->
     <string name="widget_screen_time">Screen time</string>
     <string name="widget_screen_time_description">Today\'s screen time against your daily target</string>
     <string name="widget_grant_access">Grant usage access</string>
@@ -8,6 +10,7 @@
     <string name="widget_reel_count_description">Today\'s reel and short swipes</string>
     <string name="widget_reels_today">Reels today</string>
     <string name="widget_counting_off">Counting is off</string>
+    <string name="widget_of_target">of %1$s</string>
     <string name="reel_accessibility_label">Reel counter</string>
     <string name="reel_accessibility_description">Counts reel and Shorts swipes in Instagram, YouTube (including patched), and TikTok. Doesn\'t read captions, names, or messages.</string>
     <string name="shortcut_overview_short">Overview</string>
@@ -19,4 +22,434 @@
     <string name="shortcut_settings_short">Settings</string>
     <string name="shortcut_settings_long">Open Settings</string>
     <string name="shortcut_disabled">This shortcut is unavailable</string>
+
+    <!-- Common actions and states -->
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_open">Open</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_close">Close</string>
+    <string name="action_create">Create</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_replace_data">Replace data</string>
+    <string name="action_ok">OK</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_back">Back</string>
+    <string name="action_set">Set</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+    <string name="value_unavailable">Unavailable</string>
+    <string name="loading_dots">Loading…</string>
+    <string name="working_dots">Working…</string>
+    <string name="error_generic">Something went wrong.</string>
+    <string name="search_settings">Search settings</string>
+    <string name="settings_nothing_matches">Nothing matches \"%1$s\"</string>
+    <string name="splash_logo_description">Kaizen logo</string>
+    <string name="splash_title">Kaizen</string>
+    <string name="splash_tagline">改善 · continuous improvement</string>
+    <string name="settings_title">Settings</string>
+    <string name="history_title">History</string>
+    <string name="apps_title">Apps</string>
+
+    <!-- Durations, greetings, and plurals -->
+    <string name="duration_hours_minutes">%1$dh %2$dm</string>
+    <string name="duration_hours">%1$dh</string>
+    <string name="duration_minutes">%1$dm</string>
+    <string name="duration_under_minute">&lt;1m</string>
+    <string name="greeting_morning">Good Morning</string>
+    <string name="greeting_afternoon">Good Afternoon</string>
+    <string name="greeting_evening">Good Evening</string>
+    <string name="greeting_night">Good Night</string>
+    <plurals name="reel_swipes">
+        <item quantity="one">%1$d swipe</item>
+        <item quantity="other">%1$d swipes</item>
+    </plurals>
+    <plurals name="reel_count">
+        <item quantity="one">%1$d reel</item>
+        <item quantity="other">%1$d reels</item>
+    </plurals>
+    <string name="percent_value">%1$d%%</string>
+
+    <!-- Errors -->
+    <string name="backup_not_backup">This file isn\'t a Kaizen backup.</string>
+    <string name="backup_invalid">The backup file is invalid or damaged.</string>
+    <string name="backup_newer">This backup was created by a newer version of Kaizen and can\'t be imported.</string>
+    <string name="backup_open_write_failed">Couldn\'t open the selected file for writing.</string>
+    <string name="backup_open_read_failed">Couldn\'t open the selected file.</string>
+    <string name="backup_too_large">The selected file is too large to be a Kaizen backup.</string>
+    <string name="category_error_empty">Category name cannot be empty</string>
+    <string name="category_error_too_long">Use %1$d characters or fewer</string>
+    <string name="category_error_reserved">\'All\' is a reserved category name</string>
+    <string name="category_error_default">\'%1$s\' already exists as a default category</string>
+    <string name="category_error_exists">Category \'%1$s\' already exists</string>
+    <string name="error_create_category">Failed to create category</string>
+    <string name="error_load_hourly">Couldn\'t load hourly usage. Try again.</string>
+    <string name="error_load_app_usage">Couldn\'t load app usage. Try again.</string>
+    <string name="error_load_app_history">Couldn\'t load app usage history. Try again.</string>
+    <string name="error_usage_access_required">Usage access is required.</string>
+    <string name="error_load_usage">Couldn\'t load usage data. Try again.</string>
+    <string name="error_load_weekly_checkin">Couldn\'t load weekly check-in. Try again.</string>
+    <string name="error_load_history">Couldn\'t read usage history. Try again.</string>
+
+    <!-- Goal alerts and notifications -->
+    <string name="alert_screen_time_title">Screen time target reached</string>
+    <string name="alert_screen_time_text">Today\'s usage reached %1$s of %2$s.</string>
+    <string name="alert_reel_title">Reel target reached</string>
+    <plurals name="alert_reel_text">
+        <item quantity="one">%1$d swipe today of %2$d.</item>
+        <item quantity="other">%1$d swipes today of %2$d.</item>
+    </plurals>
+    <string name="alert_category_title">%1$s goal reached</string>
+    <string name="alert_category_text">%1$s is at %2$s of %3$s today.</string>
+    <string name="notification_channel_daily_goals">Daily goals</string>
+    <string name="notification_channel_daily_goals_desc">Quiet reminders when a daily target is reached</string>
+
+    <!-- Navigation and period controls -->
+    <string name="nav_overview">Overview</string>
+    <string name="nav_apps">Apps</string>
+    <string name="nav_history">History</string>
+    <string name="period_day">Day</string>
+    <string name="period_week">Week</string>
+    <string name="period_month">Month</string>
+    <string name="period_daily_usage">DAILY USAGE</string>
+    <string name="period_weekly_usage">WEEKLY USAGE</string>
+    <string name="period_monthly_usage">MONTHLY USAGE</string>
+    <string name="period_choose_day">Choose a day</string>
+    <string name="period_choose_week">Choose a week</string>
+    <string name="period_choose_month">Choose a month</string>
+    <string name="period_choose_day_desc">Choose a day, %1$s</string>
+    <string name="period_choose_week_desc">Choose a week, %1$s</string>
+    <string name="period_choose_month_desc">Choose a month, %1$s</string>
+    <string name="period_today">Today</string>
+    <string name="period_this_week">This week</string>
+    <string name="period_this_month">This month</string>
+    <string name="period_showing_today">Showing today</string>
+    <string name="period_showing_this_week">Showing this week</string>
+    <string name="period_showing_this_month">Showing this month</string>
+    <string name="period_previous_period">Previous period</string>
+    <string name="period_next_period">Next period</string>
+    <string name="period_previous_month">Previous month</string>
+    <string name="period_next_month">Next month</string>
+    <string name="period_previous_year">Previous year</string>
+    <string name="period_next_year">Next year</string>
+    <string name="period_fetching_usage">Fetching usage</string>
+    <string name="period_daily_average">Daily average: %1$s</string>
+    <string name="period_no_usage_recorded">No usage recorded</string>
+
+    <!-- Usage screens -->
+    <string name="today_usage_heading">TODAY\'S USAGE</string>
+    <string name="usage_access_needed">Usage access is needed.</string>
+    <string name="grant_access">Grant access</string>
+    <string name="no_usage_yet">No usage yet</string>
+    <string name="no_usage_data">No usage data</string>
+    <string name="no_data_saved">No data saved</string>
+    <string name="no_usage_recorded">No usage recorded.</string>
+    <string name="no_screen_time_recorded">No screen time recorded.</string>
+    <string name="screen_time_label">Screen time</string>
+    <string name="today_screen_time">Today\'s screen time</string>
+    <string name="chart_point_description">%1$s, %2$s</string>
+    <string name="usage_by_hour">Usage by hour</string>
+    <string name="daily_screen_time">Daily screen time</string>
+    <string name="usage_by_day">Usage by day</string>
+    <string name="hourly_data_unavailable">Hourly data unavailable.</string>
+
+    <!-- Overview -->
+    <string name="overview_most_used">Most used</string>
+    <string name="overview_top_apps_today">Your top apps today</string>
+    <string name="overview_top_apps_on">Your top apps on %1$s</string>
+    <string name="overview_couldnt_load_app_usage">Couldn\'t load app usage.</string>
+    <string name="overview_grant_access_to_see_apps">Grant access to see apps.</string>
+    <string name="overview_access_required">Access required</string>
+    <string name="overview_unable_to_load_usage">Unable to load usage</string>
+    <string name="overview_of_target">of %1$s target</string>
+    <string name="overview_usage_description">Today\'s usage: %1$s, %2$d%% of the %3$s daily target</string>
+    <string name="overview_this_week">This week</string>
+    <string name="pickup_average_7_day">7-day average</string>
+    <string name="pickup_average_days">%1$d-day average</string>
+    <string name="pickup_average">Average</string>
+    <string name="pickup_average_value">%1$s: %2$d per day</string>
+    <string name="pickup_average_empty">%1$s: —</string>
+    <string name="pickup_no_data_today">No pickup data today</string>
+    <string name="pickup_none_today">No pickups today</string>
+    <string name="pickup_title">Pickups</string>
+    <string name="pickup_first_at"> · first at </string>
+    <plurals name="pickup_today_suffix">
+        <item quantity="one"> pickup today</item>
+        <item quantity="other"> pickups today</item>
+    </plurals>
+    <string name="category_goals_title">Category goals</string>
+    <string name="goal_reached">Goal reached</string>
+    <string name="used_of_goal">%1$s of %2$s</string>
+    <string name="category_goal_description">%1$s: %2$s of %3$s today</string>
+    <string name="category_goal_description_reached">%1$s goal reached: %2$s of %3$s today</string>
+
+    <!-- History -->
+    <string name="history_calendar">Calendar</string>
+    <string name="history_12_weeks">12 weeks</string>
+    <string name="history_month">Month</string>
+    <string name="history_loading_heatmap">Loading calendar heatmap</string>
+    <string name="history_tap_a_day">Tap a day</string>
+    <string name="history_pick_a_day">Pick a day</string>
+    <string name="history_no_data">No data</string>
+    <string name="history_less">Less</string>
+    <string name="history_more">More</string>
+    <string name="history_heatmap_day_usage">%1$s: %2$s</string>
+    <string name="history_heatmap_day_no_data">%1$s: No usage data</string>
+    <string name="history_heatmap_day_future">%1$s: Future day</string>
+    <string name="history_most_used_apps">Most used apps</string>
+    <string name="history_time_used_on">Time used on %1$s</string>
+    <string name="history_time_used_from">Time used from %1$s</string>
+    <string name="history_time_used_in">Time used in %1$s</string>
+    <string name="weekly_checkin_title">Weekly check-in</string>
+    <string name="weekly_this_week_so_far">This week so far</string>
+    <string name="weekly_this_week">This week</string>
+    <string name="weekly_last_week">Last week</string>
+    <string name="weekly_avg_screen_time">Avg screen time</string>
+    <string name="weekly_avg_pickups">Avg pickups</string>
+    <string name="weekly_reel_swipes">Reel swipes</string>
+    <string name="weekly_most_used_app">Most used app</string>
+
+    <!-- Reels -->
+    <string name="reels_today">Reels today</string>
+    <string name="counting_off">Counting is off</string>
+    <string name="needs_accessibility_service">Needs the accessibility service.</string>
+    <string name="set_up_counting">Set up counting</string>
+    <string name="see_history">See history</string>
+    <string name="reel_history_title">Reel history</string>
+    <string name="reel_daily_counts">Daily reel counts</string>
+    <string name="reel_by_app">By app</string>
+    <string name="reel_reels_by_hour">Reels by hour</string>
+    <string name="reel_earlier_hours_not_saved">Earlier hours weren\'t saved.</string>
+    <string name="reel_none_counted">No reel swipes counted.</string>
+
+    <!-- Apps list -->
+    <string name="clear_search">Clear search</string>
+    <string name="search_apps">Search apps</string>
+    <string name="add_category">Add category</string>
+    <string name="apps_sort_most_used">Most used</string>
+    <string name="apps_sort_least_used">Least used</string>
+    <string name="apps_sort_alphabetical">Alphabetical</string>
+    <string name="apps_your_apps">Your apps</string>
+    <string name="apps_sort_description">Sort apps, currently %1$s</string>
+    <string name="apps_sort_label">Sort: %1$s</string>
+    <string name="apps_selected">Selected</string>
+    <plurals name="apps_show_unused">
+        <item quantity="one">Show unused app (%1$d)</item>
+        <item quantity="other">Show unused apps (%1$d)</item>
+    </plurals>
+    <plurals name="apps_hide_unused">
+        <item quantity="one">Hide unused app (%1$d)</item>
+        <item quantity="other">Hide unused apps (%1$d)</item>
+    </plurals>
+    <string name="apps_couldnt_load">Couldn\'t load apps.</string>
+    <string name="apps_no_usage_today">No usage yet today.</string>
+    <string name="apps_no_match_query_category">No apps match \"%1$s\" in %2$s.</string>
+    <string name="apps_no_match_query">No apps match \"%1$s\".</string>
+    <string name="apps_none_in_category">No apps in %1$s.</string>
+    <string name="apps_none_found">No apps found.</string>
+    <string name="apps_clear_filters">Clear filters</string>
+    <string name="apps_total_usage_today">TOTAL USAGE TODAY</string>
+    <plurals name="apps_used">
+        <item quantity="one">%1$d app used</item>
+        <item quantity="other">%1$d apps used</item>
+    </plurals>
+    <string name="apps_vs_yesterday">vs yesterday</string>
+    <string name="apps_no_change">No change</string>
+    <string name="apps_percent_up">↑ %1$d%%</string>
+    <string name="apps_percent_down">↓ %1$d%%</string>
+    <string name="apps_category_total_heading">TOTAL FOR %1$s</string>
+    <plurals name="apps_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <string name="apps_category_meta">· %1$s · %2$d%% of today</string>
+
+    <!-- Categories and app details -->
+    <string name="category_all">All</string>
+    <string name="category_social">Social</string>
+    <string name="category_video">Video</string>
+    <string name="category_music">Music</string>
+    <string name="category_games">Games</string>
+    <string name="category_work">Work</string>
+    <string name="category_other">Other</string>
+    <string name="category_new_title">New category</string>
+    <string name="category_name_label">Category name</string>
+    <string name="category_assign_title">Assign category</string>
+    <string name="category_reset_to">Reset to %1$s</string>
+    <string name="app_details_title">App details</string>
+    <string name="app_details_title_named">%1$s details</string>
+    <string name="app_details_application">Application</string>
+    <string name="app_details_change_category">Change category, currently %1$s</string>
+    <string name="app_details_today_percent">%1$d%% of today\'s usage</string>
+    <string name="app_details_app_info">App info</string>
+    <string name="snackbar_moved_to">Moved to %1$s</string>
+    <string name="snackbar_category_reset">Category reset</string>
+    <string name="manage_categories_title">Manage categories</string>
+    <string name="manage_categories_categories">Categories</string>
+    <string name="manage_categories_new">New category</string>
+    <string name="manage_categories_category_count">%1$s (%2$d)</string>
+    <plurals name="manage_categories_found">
+        <item quantity="one">%1$d app found</item>
+        <item quantity="other">%1$d apps found</item>
+    </plurals>
+    <string name="manage_categories_edited_only">Edited only</string>
+    <string name="manage_categories_no_match">No apps match.</string>
+    <string name="manage_categories_delete_title">Delete \'%1$s\'?</string>
+    <plurals name="manage_categories_delete_moves">
+        <item quantity="one">%1$d app will move to its default category.</item>
+        <item quantity="other">%1$d apps will move to their default category.</item>
+    </plurals>
+    <string name="manage_categories_delete_removes">This removes the category.</string>
+    <string name="manage_categories_delete_desc">Delete %1$s</string>
+    <string name="manage_categories_change_desc">Change Category</string>
+    <string name="manage_categories_reset_desc">Reset to %1$s</string>
+
+    <!-- Per-app and category goals -->
+    <string name="app_goal_title">Daily goal</string>
+    <string name="app_goal_helper">A gentle reference, not a limit.</string>
+    <string name="app_goal_edit">Edit</string>
+    <string name="app_goal_set">Set goal</string>
+    <string name="app_goal_reached">Goal reached</string>
+    <string name="app_goal_today">Today</string>
+    <string name="app_goal_used_of_goal">%1$s of %2$s</string>
+    <string name="app_goal_dialog_title">%1$s goal</string>
+    <string name="app_goal_today_usage">Today: %1$s</string>
+    <string name="app_goal_slider_description">%1$s daily goal</string>
+    <string name="app_goal_remove">Remove goal</string>
+    <string name="app_goal_description">%1$s daily goal: %2$s of %3$s today</string>
+    <string name="app_goal_description_reached">%1$s daily goal reached: %2$s of %3$s today</string>
+    <string name="category_goal_reminder">Quiet reminder when reached today.</string>
+    <string name="settings_category_goal_removed_snackbar">%1$s goal removed</string>
+
+    <!-- Settings -->
+    <string name="settings_screen_time">Screen time</string>
+    <string name="settings_category_goals">Category goals</string>
+    <string name="settings_alerts">Alerts</string>
+    <string name="settings_reel_counter">Reel counter</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_graph">Graph</string>
+    <string name="settings_widgets">Widgets</string>
+    <string name="settings_backup">Backup &amp; restore</string>
+    <string name="settings_backup_description">Export or import</string>
+    <string name="settings_group_usage">Usage</string>
+    <string name="settings_group_app">App</string>
+    <string name="settings_group_graph">Graph</string>
+    <string name="settings_group_data">Data</string>
+    <plurals name="settings_goal_count">
+        <item quantity="one">%1$d goal</item>
+        <item quantity="other">%1$d goals</item>
+    </plurals>
+    <string name="settings_alerts_on_needs_permission">On · Needs permission</string>
+    <string name="settings_counting_on">Counting is on</string>
+    <string name="settings_appearance_summary">%1$s · %2$s</string>
+    <string name="settings_widget_opacity_summary">%1$d%% background</string>
+    <string name="settings_categories_summary">%1$d custom, %2$d default</string>
+    <string name="settings_categories_default_summary">%1$d default categories</string>
+    <string name="settings_daily_target">Daily target</string>
+    <string name="settings_todays_goal">Today\'s goal</string>
+    <string name="settings_manage_categories">Manage categories</string>
+    <string name="settings_usage_access">Usage access</string>
+    <string name="settings_usage_access_off">Off. Required for screen time</string>
+    <string name="settings_targets_access_header">Targets &amp; access</string>
+    <string name="settings_daily_goals_header">Daily goals</string>
+    <string name="settings_category_goal_today_set">Today %1$s · Goal %2$s</string>
+    <string name="settings_category_goal_today_none">Today %1$s · No goal</string>
+    <string name="settings_daily_goals_helper">Gentle daily targets. Reset each day.</string>
+    <string name="settings_notifications_header">Notifications</string>
+    <string name="settings_notification_permission">Notification permission</string>
+    <string name="settings_notification_permission_off">Off. Needed for alerts</string>
+    <string name="settings_goal_alerts">Goal alerts</string>
+    <string name="settings_goal_alerts_desc">Quiet reminders on this device.</string>
+    <string name="settings_alert_when_header">Alert me when</string>
+    <string name="settings_alert_screen_time_target">Screen time target</string>
+    <string name="settings_alert_screen_time_desc">Today at %1$s</string>
+    <string name="settings_alert_category_goals">Category goals</string>
+    <string name="settings_alert_category_desc">At a category goal</string>
+    <string name="settings_alert_reel_swipes">Reel swipes</string>
+    <string name="settings_alert_reel_desc">At %1$s today</string>
+    <string name="settings_alert_schedule_helper">Checked about every 30 minutes. Each target alerts once a day.</string>
+    <string name="settings_alert_off_helper">Turn on for quiet local reminders.</string>
+    <string name="settings_reel_target">Reel target</string>
+    <string name="settings_reel_target_desc">Daily reel swipe target</string>
+    <string name="settings_accessibility_service">Accessibility service</string>
+    <string name="settings_accessibility_off">Off. Enable in Accessibility.</string>
+    <string name="settings_kaizen_app_info">Kaizen App info</string>
+    <string name="settings_kaizen_app_info_desc">If blocked, allow restricted settings in App info.</string>
+    <string name="settings_battery">Battery</string>
+    <string name="settings_battery_desc">Set to Unrestricted</string>
+    <string name="settings_service_header">Service</string>
+    <string name="settings_reels_service_note">Counts swipes only. Doesn\'t read captions or messages.</string>
+    <string name="settings_reels_apps_header">Apps</string>
+    <string name="settings_no_reel_apps">No reel apps installed.</string>
+    <string name="settings_style_header">Style</string>
+    <string name="settings_chart_style">Chart style</string>
+    <string name="settings_colors_header">Colors</string>
+    <string name="settings_color_theme">Color theme</string>
+    <string name="settings_display_header">Display</string>
+    <string name="settings_theme_mode">Theme mode</string>
+    <string name="settings_oled_black">OLED black</string>
+    <string name="settings_oled_desc">Black background in dark mode</string>
+    <string name="settings_oled_dark_only">Dark mode only</string>
+    <string name="settings_export_backup">Export backup</string>
+    <string name="settings_export_backup_desc">Usage history, goals, and settings</string>
+    <string name="settings_export_csv">Export CSV</string>
+    <string name="settings_export_csv_desc">CSV tables in a ZIP</string>
+    <string name="settings_import_backup">Import backup</string>
+    <string name="settings_import_backup_desc">Replace local data from a backup</string>
+    <string name="settings_data_header">Data</string>
+    <string name="settings_backup_local_note">Files stay local. Permissions and accessibility service aren\'t included.</string>
+    <string name="settings_home_screen_header">Home screen</string>
+    <string name="settings_widgets_note">Add from home screen → Widgets.</string>
+    <string name="settings_widget_background_opacity">Background opacity</string>
+    <string name="settings_widget_background_opacity_desc">Wallpaper shows through. Text stays solid.</string>
+    <string name="settings_widget_opacity_slider_desc">Widget background opacity</string>
+    <string name="settings_widget_preview">Widget preview</string>
+    <string name="settings_target_range">%1$s to %2$s</string>
+
+    <!-- Backup dialogs and errors -->
+    <string name="backup_export_success_title">Backup exported</string>
+    <string name="backup_export_success_text">Saved %1$s and app settings.</string>
+    <string name="backup_csv_success_title">CSV exported</string>
+    <string name="backup_csv_success_text">Saved %1$d CSV tables for %2$s.</string>
+    <string name="backup_import_title">Import backup?</string>
+    <string name="backup_import_confirm_dated">Backup from %1$s: %2$s and app settings.</string>
+    <string name="backup_import_confirm">Contains %1$s and app settings.</string>
+    <string name="backup_import_warning">Replaces all local data. Permissions and accessibility aren\'t changed.</string>
+    <string name="backup_import_success_title">Backup imported</string>
+    <string name="backup_import_success_text">Restored %1$s and app settings.</string>
+    <plurals name="backup_tracked_days">
+        <item quantity="one">%1$d tracked day</item>
+        <item quantity="other">%1$d tracked days</item>
+    </plurals>
+    <plurals name="backup_reel_swipes">
+        <item quantity="one">%1$d reel swipe</item>
+        <item quantity="other">%1$d reel swipes</item>
+    </plurals>
+    <plurals name="backup_custom_categories">
+        <item quantity="one">%1$d custom category</item>
+        <item quantity="other">%1$d custom categories</item>
+    </plurals>
+    <string name="backup_summary_line">%1$s, %2$s, and %3$s</string>
+    <string name="settings_error_export_backup_title">Couldn\'t export backup</string>
+    <string name="settings_error_export_backup_message">Unable to write the backup file.</string>
+    <string name="settings_error_export_csv_title">Couldn\'t export CSV</string>
+    <string name="settings_error_export_csv_message">Unable to write the CSV file.</string>
+    <string name="settings_error_import_backup_title">Couldn\'t import backup</string>
+    <string name="settings_error_import_backup_message">Not a valid Kaizen backup.</string>
+    <string name="settings_error_import_apply_message">Unable to import the backup file.</string>
+    <string name="settings_notifications_off_snackbar">Notifications are off. Alerts won\'t send.</string>
+    <string name="settings_open_system_settings">Open settings</string>
+
+    <!-- Theme and graph style labels -->
+    <string name="theme_picker_title">Theme</string>
+    <string name="theme_mode_system">System</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="graph_style_line">Line</string>
+    <string name="graph_style_line_desc">Show usage as connected lines</string>
+    <string name="graph_style_bar">Bar</string>
+    <string name="graph_style_bar_desc">Show usage as separate bars</string>
 </resources>
