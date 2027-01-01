@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.ui.components
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,7 +38,7 @@ fun PeriodSelector(
         UsagePeriod.entries.forEach { period ->
             val selected = period == selectedPeriod
             SelectableChip(
-                label = period.label,
+                label = periodLabel(period),
                 selected = selected,
                 onClick = { onPeriodSelected(period) },
                 modifier = Modifier.weight(1f),
@@ -65,3 +67,12 @@ private fun PeriodSelectorPreview() {
         )
     }
 }
+
+@Composable
+private fun periodLabel(period: UsagePeriod): String = stringResource(
+    when (period) {
+        UsagePeriod.DAY -> R.string.period_day
+        UsagePeriod.WEEK -> R.string.period_week
+        UsagePeriod.MONTH -> R.string.period_month
+    },
+)

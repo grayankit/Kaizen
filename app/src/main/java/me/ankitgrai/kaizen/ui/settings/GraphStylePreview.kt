@@ -1,5 +1,10 @@
 package me.ankitgrai.kaizen.ui.settings
 
+import androidx.compose.ui.platform.LocalLocale
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -60,6 +65,7 @@ internal fun GraphStylePreviewCard(
     val scheme = MaterialTheme.colorScheme
     val accent = scheme.primary
     val shape = RoundedCornerShape(14.dp)
+    val styleLabel = stringResource(style.labelRes)
     val containerColor by animateColorAsState(
         targetValue = if (selected) {
             accent.copy(alpha = 0.12f)
@@ -90,7 +96,7 @@ internal fun GraphStylePreviewCard(
                 onClick = onClick,
             )
             .semantics(mergeDescendants = true) {
-                contentDescription = style.label
+                contentDescription = styleLabel
             },
     ) {
         GraphPreview(
@@ -118,7 +124,7 @@ internal fun GraphStylePreviewCard(
                 Spacer(modifier = Modifier.width(4.dp))
             }
             Text(
-                text = style.label,
+                text = styleLabel,
                 modifier = Modifier.clearAndSetSemantics {},
                 style = MaterialTheme.typography.labelLarge,
                 color = labelColor,
@@ -141,7 +147,16 @@ private fun GraphPreview(
     val muted = chartMutedColor(scheme, selected = false)
     val selectedColor = chartSelectedColor(scheme)
     val values = listOf(0.38f, 0.27f, 0.56f, 0.47f, 0.7f, 0.6f, 0.9f)
-    val labels = listOf("M", "T", "W", "T", "F", "S", "S")
+    val locale = LocalLocale.current.platformLocale
+    val labels = listOf(
+        DayOfWeek.MONDAY,
+        DayOfWeek.TUESDAY,
+        DayOfWeek.WEDNESDAY,
+        DayOfWeek.THURSDAY,
+        DayOfWeek.FRIDAY,
+        DayOfWeek.SATURDAY,
+        DayOfWeek.SUNDAY,
+    ).map { it.getDisplayName(TextStyle.NARROW, locale) }
 
     Column(
         modifier = modifier

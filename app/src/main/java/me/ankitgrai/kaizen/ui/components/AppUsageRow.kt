@@ -1,5 +1,8 @@
 package me.ankitgrai.kaizen.ui.components
 
+import me.ankitgrai.kaizen.ui.categoryDisplayName
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -79,7 +82,7 @@ fun AppUsageRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = app.category,
+                    text = categoryDisplayName(app.category),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
@@ -96,7 +99,10 @@ fun AppUsageRow(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${(app.usageProgress.coerceIn(0f, 1f) * 100).toInt()}%",
+                    text = stringResource(
+                        R.string.percent_value,
+                        (app.usageProgress.coerceIn(0f, 1f) * 100).toInt(),
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall
                 )

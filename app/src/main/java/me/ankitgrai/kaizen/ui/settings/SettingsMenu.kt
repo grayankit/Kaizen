@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.ui.settings
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,13 +40,13 @@ private val MenuShape = RoundedCornerShape(16.dp)
 internal fun SettingsSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
-    hint: String = "Search settings",
+    hint: String? = null,
     modifier: Modifier = Modifier,
 ) {
     KaizenSearchField(
         query = query,
         onQueryChange = onQueryChange,
-        placeholder = hint,
+        placeholder = hint ?: stringResource(R.string.search_settings),
         modifier = modifier,
     )
 }
@@ -218,7 +220,7 @@ internal fun SettingsMenuSwitch(
 @Composable
 internal fun SettingsEmptySearch(query: String) {
     Text(
-        text = "Nothing matches \"$query\"",
+        text = stringResource(R.string.settings_nothing_matches, query),
         modifier = Modifier.padding(top = 64.dp),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

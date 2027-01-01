@@ -1,5 +1,10 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.ui.durationText
+import me.ankitgrai.kaizen.ui.greetingText
+import me.ankitgrai.kaizen.ui.screenTimeTargetText
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -51,22 +56,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.TextStyle
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
 import me.ankitgrai.kaizen.data.reel.AppReelCount
 import me.ankitgrai.kaizen.data.reel.ReelSetup
 import me.ankitgrai.kaizen.data.usage.DailyDeviceUsage
-import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.domain.formatShortWeekdayDate
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.formatWeekdayNarrow
-import me.ankitgrai.kaizen.domain.greetingForHour
 import me.ankitgrai.kaizen.domain.weekDates
 import me.ankitgrai.kaizen.settings.LocalGoalSettings
 import me.ankitgrai.kaizen.settings.LocalScreenTimeSettings
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
-import me.ankitgrai.kaizen.settings.formatScreenTimeTarget
 import me.ankitgrai.kaizen.ui.components.CategoryGoalsCard
 import me.ankitgrai.kaizen.ui.components.CircularUsageIndicator
 import me.ankitgrai.kaizen.ui.components.KaizenPullToRefresh
@@ -198,7 +201,7 @@ fun OverviewContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = greetingForHour(LocalTime.now().hour),
+                    text = greetingText(LocalTime.now().hour),
                     modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
@@ -207,7 +210,7 @@ fun OverviewContent(
                 IconButton(onClick = onOpenSettings) {
                     Icon(
                         imageVector = Icons.Outlined.Settings,
-                        contentDescription = "Settings",
+                        contentDescription = stringResource(R.string.settings_title),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -258,19 +261,20 @@ fun OverviewContent(
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Most used",
+                    text = stringResource(R.string.overview_most_used),
                     modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
 
                 val locale = LocalLocale.current.platformLocale
-                val formattedDate = remember(selectedDate, locale) {
-                    if (selectedDate == LocalDate.now()) {
-                        "Your top apps today"
-                    } else {
-                        "Your top apps on ${selectedDate.formatShortWeekdayDate(locale)}"
-                    }
+                val formattedDate = if (selectedDate == LocalDate.now()) {
+                    stringResource(R.string.overview_top_apps_today)
+                } else {
+                    stringResource(
+                        R.string.overview_top_apps_on,
+                        selectedDate.formatShortWeekdayDate(locale),
+                    )
                 }
 
                 Text(
@@ -281,8 +285,9 @@ fun OverviewContent(
 
                 if (dayAppsState.error != null && dayAppsState.apps.isEmpty()) {
                     PromptMessage(
-                        message = dayAppsState.error ?: "Couldn't load app usage.",
-                        actionLabel = "Retry",
+                        message = dayAppsState.error
+                            ?: stringResource(R.string.overview_couldnt_load_app_usage),
+                        actionLabel = stringResource(R.string.action_retry),
                         onAction = onRetryDayApps,
                         isError = true,
                     )
@@ -290,9 +295,9 @@ fun OverviewContent(
                     MostUsedApps(
                         apps = dayAppsState.apps,
                         isLoading = dayAppsState.isLoading && dayAppsState.apps.isEmpty(),
-                        emptyText = "No usage recorded.",
+                        emptyText = stringResource(R.string.no_usage_recorded),
                         blockedText = if (!uiState.hasUsageAccess) {
-                            "Grant access to see apps."
+                            stringResource(R.string.overview_grant_access_to_see_apps)
                         } else {
                             null
                         },
@@ -319,7 +324,7 @@ fun UsageSummary(
     onRefresh: () -> Unit,
     targetUsageMillis: Long = ScreenTimeSettings.DEFAULT_TARGET_MINUTES * 60_000L,
 ) {
-    val targetText = formatScreenTimeTarget((targetUsageMillis / 60_000L).toInt())
+    val targetText = screenTimeTargetText((targetUsageMillis / 60_000L).toInt())
     val targetMillis = targetUsageMillis.coerceAtLeast(1L)
     val ratio = totalUsageMillis.toFloat() / targetMillis
     val percent = ((totalUsageMillis.toDouble() / targetMillis) * 100.0).roundToInt()
@@ -335,6 +340,13 @@ fun UsageSummary(
     val shownPercent = (animatedRatio * 100f).roundToInt()
     val countFraction = if (ratio > 0f) (animatedRatio / ratio).coerceIn(0f, 1f) else 0f
     val shownUsageMillis = (totalUsageMillis * countFraction).roundToLong()
+    val percentLabel = stringResource(R.string.percent_value, shownPercent)
+    val usageDescription = stringResource(
+        R.string.overview_usage_description,
+        durationText(totalUsageMillis),
+        percent,
+        targetText,
+    )
 
     Row(
         modifier = modifier
@@ -345,7 +357,7 @@ fun UsageSummary(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = "TODAY'S USAGE",
+                text = stringResource(R.string.today_usage_heading),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold,
@@ -353,12 +365,12 @@ fun UsageSummary(
             when {
                 !hasUsageAccess -> {
                     Text(
-                        text = "Access required",
+                        text = stringResource(R.string.overview_access_required),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
                     Button(onClick = onGrantAccess) {
-                        Text("Grant access")
+                        Text(stringResource(R.string.grant_access))
                     }
                 }
 
@@ -371,22 +383,22 @@ fun UsageSummary(
 
                 error != null -> {
                     Text(
-                        text = "Unable to load usage",
+                        text = stringResource(R.string.overview_unable_to_load_usage),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Button(onClick = onRefresh) {
-                        Text("Retry")
+                        Text(stringResource(R.string.action_retry))
                     }
                 }
 
                 else -> {
                     Text(
-                        text = formatDuration(shownUsageMillis),
+                        text = durationText(shownUsageMillis),
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Text(
-                        text = "of $targetText target",
+                        text = stringResource(R.string.overview_of_target, targetText),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -399,9 +411,8 @@ fun UsageSummary(
                 size = 96.dp,
                 strokeWidth = 10.dp,
                 progress = animatedRatio,
-                label = "$shownPercent%",
-                contentDescription = "Today's usage: ${formatDuration(totalUsageMillis)}, " +
-                    "$percent% of the $targetText daily target",
+                label = percentLabel,
+                contentDescription = usageDescription,
             )
         }
     }
@@ -450,7 +461,7 @@ fun WeeklyUsageCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "This week",
+                    text = stringResource(R.string.overview_this_week),
                     modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -461,7 +472,7 @@ fun WeeklyUsageCard(
                 isLoading -> CenteredProgress(height = 120.dp)
                 error != null -> PromptMessage(
                     message = error,
-                    actionLabel = "Retry",
+                    actionLabel = stringResource(R.string.action_retry),
                     onAction = onRetry,
                     isError = true,
                 )
@@ -469,6 +480,7 @@ fun WeeklyUsageCard(
                     SelectableUsageChart(
                         entries = week.map { day ->
                             val future = day.date.isAfter(today)
+                            val weekdayLabel = day.date.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
                             LineEntry(
                                 id = day.date.toString(),
                                 label = day.date.formatWeekdayNarrow(locale),
@@ -476,9 +488,21 @@ fun WeeklyUsageCard(
                                 available = day.recorded && !future,
                                 clickable = !future,
                                 contentDescription = when {
-                                    future -> "${day.date.dayOfWeek.name}, No usage yet"
-                                    !day.recorded -> "${day.date.dayOfWeek.name}, No usage data"
-                                    else -> "${day.date.dayOfWeek.name}, ${formatDuration(day.totalUsageMillis)}"
+                                    future -> stringResource(
+                                        R.string.chart_point_description,
+                                        weekdayLabel,
+                                        stringResource(R.string.no_usage_yet),
+                                    )
+                                    !day.recorded -> stringResource(
+                                        R.string.chart_point_description,
+                                        weekdayLabel,
+                                        stringResource(R.string.no_usage_data),
+                                    )
+                                    else -> stringResource(
+                                        R.string.chart_point_description,
+                                        weekdayLabel,
+                                        durationText(day.totalUsageMillis),
+                                    )
                                 },
                             )
                         },
@@ -506,9 +530,9 @@ fun WeeklyUsageCard(
                         val recorded = week.firstOrNull { it.date == date }?.recorded == true
                         Text(
                             text = when {
-                                date.isAfter(today) -> "No usage yet"
-                                !recorded -> "No data saved"
-                                else -> formatDuration(millis)
+                                date.isAfter(today) -> stringResource(R.string.no_usage_yet)
+                                !recorded -> stringResource(R.string.no_data_saved)
+                                else -> durationText(millis)
                             },
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,

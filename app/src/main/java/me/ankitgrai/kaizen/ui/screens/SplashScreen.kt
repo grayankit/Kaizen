@@ -1,5 +1,6 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -90,7 +91,7 @@ fun SplashScreen(
                 )
                 Image(
                     painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                    contentDescription = "Kaizen logo",
+                    contentDescription = stringResource(R.string.splash_logo_description),
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -98,7 +99,7 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Kaizen",
+                text = stringResource(R.string.splash_title),
                 color = MaterialTheme.colorScheme.onBackground,
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
@@ -108,7 +109,7 @@ fun SplashScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "改善 · continuous improvement",
+                text = stringResource(R.string.splash_tagline),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
                 letterSpacing = 0.5.sp

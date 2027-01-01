@@ -1,5 +1,8 @@
 package me.ankitgrai.kaizen.ui.components
 
+import me.ankitgrai.kaizen.ui.categoryDisplayName
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,10 +56,16 @@ fun CreateCategoryDialog(
 ) {
     var categoryName by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
+    val emptyError = stringResource(R.string.category_error_empty)
+    val tooLongError = stringResource(
+        R.string.category_error_too_long,
+        MAX_CATEGORY_NAME_LENGTH,
+    )
+    val reservedError = stringResource(R.string.category_error_reserved)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New category") },
+        title = { Text(stringResource(R.string.category_new_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -66,7 +75,7 @@ fun CreateCategoryDialog(
                         localError = null
                         onInputChange()
                     },
-                    label = { Text("Category name") },
+                    label = { Text(stringResource(R.string.category_name_label)) },
                     singleLine = true,
                     isError = localError != null || errorMessage != null,
                     modifier = Modifier.fillMaxWidth(),
@@ -86,22 +95,22 @@ fun CreateCategoryDialog(
                 onClick = {
                     val trimmed = categoryName.trim()
                     if (trimmed.isEmpty()) {
-                        localError = "Category name cannot be empty"
+                        localError = emptyError
                     } else if (trimmed.length > MAX_CATEGORY_NAME_LENGTH) {
-                        localError = "Use $MAX_CATEGORY_NAME_LENGTH characters or fewer"
+                        localError = tooLongError
                     } else if (trimmed.equals("All", ignoreCase = true)) {
-                        localError = "'All' is a reserved category name"
+                        localError = reservedError
                     } else {
                         onConfirm(trimmed)
                     }
                 }
             ) {
-                Text("Create")
+                Text(stringResource(R.string.action_create))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -131,7 +140,7 @@ fun SelectCategoryDialog(
         onDismissRequest = onDismiss,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Assign category")
+                Text(stringResource(R.string.category_assign_title))
                 Text(
                     text = appName,
                     style = MaterialTheme.typography.bodyMedium,
@@ -168,7 +177,7 @@ fun SelectCategoryDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = category,
+                                text = categoryDisplayName(category),
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
@@ -211,7 +220,7 @@ fun SelectCategoryDialog(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "New category",
+                        text = stringResource(R.string.category_new_title),
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.primary,
                         fontWeight = FontWeight.Medium,
@@ -235,7 +244,10 @@ fun SelectCategoryDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Reset to $defaultCategory",
+                            text = stringResource(
+                                R.string.category_reset_to,
+                                categoryDisplayName(defaultCategory),
+                            ),
                             color = scheme.primary,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -245,7 +257,7 @@ fun SelectCategoryDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.action_close))
             }
         }
     )

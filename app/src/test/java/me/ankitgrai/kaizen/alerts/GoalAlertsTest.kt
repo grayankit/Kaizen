@@ -1,5 +1,6 @@
 package me.ankitgrai.kaizen.alerts
 
+import me.ankitgrai.kaizen.R
 import me.ankitgrai.kaizen.settings.GoalAlertSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,8 +39,10 @@ class GoalAlertsTest {
             categoryGoals = mapOf("Social" to 60, "Study" to 30),
         )
         assertEquals(listOf("screen_time", "category:Social"), triggers.map { it.key })
-        assertEquals("Screen time target reached", triggers.first().title)
-        assertEquals("Social goal reached", triggers.last().title)
+        assertEquals(R.string.alert_screen_time_title, triggers.first().titleRes)
+        assertEquals(R.string.alert_category_title, triggers.last().titleRes)
+        assertEquals("Social", triggers.last().textArgs.first())
+        assertEquals("Social", triggers.last().titleArgs.first())
     }
 
     @Test
@@ -57,8 +60,9 @@ class GoalAlertsTest {
             categoryGoals = mapOf("Social" to 60),
         )
         assertEquals(listOf("reel_swipes"), triggers.map { it.key })
-        assertEquals("Reel target reached", triggers.single().title)
-        assertTrue(triggers.single().text.contains("150"))
+        assertEquals(R.string.alert_reel_title, triggers.single().titleRes)
+        assertTrue(triggers.single().textArgs.contains(150))
+        assertEquals(150, triggers.single().textQuantity)
     }
 
     @Test

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.ankitgrai.kaizen.R
 import me.ankitgrai.kaizen.AppGraph
 import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
 import me.ankitgrai.kaizen.data.reel.AppReelCount
@@ -26,6 +27,8 @@ import me.ankitgrai.kaizen.domain.weeklyCheckIn
 import me.ankitgrai.kaizen.ui.components.AppUsage
 import me.ankitgrai.kaizen.ui.mapping.toAppUsage
 import me.ankitgrai.kaizen.ui.mapping.toUnusedApp
+import me.ankitgrai.kaizen.ui.durationText
+import me.ankitgrai.kaizen.ui.usageDurationText
 
 class UsageViewModel(
     application: Application,
@@ -205,7 +208,7 @@ class UsageViewModel(
                 _appHoursState.value = AppHoursUiState(
                     packageName = packageName,
                     date = date,
-                    error = "Couldn't load hourly usage. Try again.",
+                    error = getApplication<Application>().getString(R.string.error_load_hourly),
                 )
             }
         }
@@ -229,7 +232,7 @@ class UsageViewModel(
                 _dayHoursState.value = DayHoursUiState(
                     date = date,
                     isLoading = false,
-                    error = "Couldn't load hourly usage. Try again.",
+                    error = getApplication<Application>().getString(R.string.error_load_hourly),
                 )
             }
         }
@@ -251,7 +254,7 @@ class UsageViewModel(
                 if (load != dayAppsLoad) return@launch
                 _dayAppsState.value = DayAppsUiState(
                     date = date,
-                    error = "Couldn't load app usage. Try again.",
+                    error = getApplication<Application>().getString(R.string.error_load_app_usage),
                 )
             }
         }
@@ -282,7 +285,7 @@ class UsageViewModel(
                 _periodAppsState.value = PeriodAppsUiState(
                     startDate = startDate,
                     endDate = endDate,
-                    error = "Couldn't load app usage. Try again.",
+                    error = getApplication<Application>().getString(R.string.error_load_app_usage),
                 )
             }
         }
@@ -299,7 +302,7 @@ class UsageViewModel(
             } catch (_: Exception) {
                 if (load != appDetailsLoad) return@launch
                 _appDetailsState.value = AppDetailsUiState(
-                    error = "Couldn't load app usage history. Try again.",
+                    error = getApplication<Application>().getString(R.string.error_load_app_history),
                 )
             }
         }
@@ -324,7 +327,7 @@ class UsageViewModel(
             if (load == todayLoad) {
                 _uiState.value = UsageUiState(
                     hasUsageAccess = false,
-                    error = "Usage access is required.",
+                    error = getApplication<Application>().getString(R.string.error_usage_access_required),
                 )
             }
             return
@@ -364,14 +367,20 @@ class UsageViewModel(
             val totalUsage = screenTime.coerceAtLeast(1L)
             val usedApps = usage
                 .filter { it.totalTimeInForeground > 0L }
-                .map { it.toAppUsage(totalUsage, overrides[it.packageName]) }
+                .map { it.toAppUsage(totalUsage, overrides[it.packageName]) { ms ->
+                    getApplication<Application>().usageDurationText(ms)
+                } }
                 .sortedByDescending { it.totalUsageMillis }
             val allApps = installed
                 .map { app ->
                     val appUsage = usageByPackage[app.packageName]
                     val override = overrides[app.packageName]
-                    appUsage?.copy(appName = app.appName)?.toAppUsage(totalUsage, override)
-                        ?: app.toUnusedApp(override)
+                    appUsage?.copy(appName = app.appName)?.toAppUsage(totalUsage, override) { ms ->
+                        getApplication<Application>().usageDurationText(ms)
+                    }
+                        ?: app.toUnusedApp(override) { ms ->
+                        getApplication<Application>().durationText(ms)
+                    }
                 }
                 .sortedWith(
                     compareByDescending<AppUsage> {
@@ -395,7 +404,7 @@ class UsageViewModel(
             if (load == todayLoad) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = "Couldn't load usage data. Try again.",
+                    error = getApplication<Application>().getString(R.string.error_load_usage),
                 )
             }
         }
@@ -438,7 +447,7 @@ class UsageViewModel(
                 _weeklyCheckInState.update { current ->
                     current.copy(
                         isLoading = false,
-                        error = "Couldn't load weekly check-in. Try again.",
+                        error = getApplication<Application>().getString(R.string.error_load_weekly_checkin),
                     )
                 }
             }
@@ -462,7 +471,7 @@ class UsageViewModel(
             if (load == historyLoad) {
                 _historyState.value = _historyState.value.copy(
                     isLoading = false,
-                    error = "Couldn't read usage history. Try again.",
+                    error = getApplication<Application>().getString(R.string.error_load_history),
                 )
             }
         }
@@ -477,7 +486,9 @@ class UsageViewModel(
         val overrides = categoryRepository.getAppCategoryOverrides()
         val total = apps.sumOf(AppUsageInfo::totalTimeInForeground).coerceAtLeast(1L)
         return apps
-            .map { it.toAppUsage(total, overrides[it.packageName]) }
+            .map { it.toAppUsage(total, overrides[it.packageName]) { ms ->
+                getApplication<Application>().usageDurationText(ms)
+            } }
             .sortedByDescending { it.totalUsageMillis }
             .take(limit)
     }

@@ -23,6 +23,7 @@ fun appFallbackColor(packageName: String): Color =
 fun AppUsageInfo.toAppUsage(
     totalDailyUsage: Long,
     categoryOverride: String? = null,
+    durationFormatter: (Long) -> String = ::formatUsageDuration,
 ): AppUsage {
     val progress = if (totalDailyUsage > 0L) {
         totalTimeInForeground.toFloat() / totalDailyUsage
@@ -32,7 +33,7 @@ fun AppUsageInfo.toAppUsage(
     return AppUsage(
         name = appName,
         category = categoryOverride ?: categorizeApp(packageName, appName),
-        duration = formatUsageDuration(totalTimeInForeground),
+        duration = durationFormatter(totalTimeInForeground),
         initials = initials(appName),
         color = appFallbackColor(packageName),
         usageProgress = progress.coerceIn(0f, 1f),
@@ -41,10 +42,13 @@ fun AppUsageInfo.toAppUsage(
     )
 }
 
-fun InstalledAppInfo.toUnusedApp(categoryOverride: String? = null): AppUsage = AppUsage(
+fun InstalledAppInfo.toUnusedApp(
+    categoryOverride: String? = null,
+    durationFormatter: (Long) -> String = ::formatDuration,
+): AppUsage = AppUsage(
     name = appName,
     category = categoryOverride ?: categorizeApp(packageName, appName),
-    duration = formatDuration(0L),
+    duration = durationFormatter(0L),
     initials = initials(appName),
     color = appFallbackColor(packageName),
     usageProgress = 0f,

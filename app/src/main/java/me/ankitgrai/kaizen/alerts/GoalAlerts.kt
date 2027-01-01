@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -29,11 +30,16 @@ import me.ankitgrai.kaizen.domain.formatGoalDuration
 import me.ankitgrai.kaizen.settings.GoalAlertSettings
 import me.ankitgrai.kaizen.settings.GoalSettings
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
+import me.ankitgrai.kaizen.ui.categoryDisplayName
+import me.ankitgrai.kaizen.ui.goalDurationText
 
 internal data class GoalAlertTrigger(
     val key: String,
-    val title: String,
-    val text: String,
+    @StringRes val titleRes: Int,
+    @StringRes val textRes: Int,
+    val titleArgs: List<Any> = emptyList(),
+    val textArgs: List<Any> = emptyList(),
+    val textQuantity: Int? = null,
 )
 
 /**
@@ -47,6 +53,7 @@ internal fun evaluateGoalAlerts(
     reelCount: Int,
     categoryUsage: Map<String, Long>,
     categoryGoals: Map<String, Int>,
+    durationText: (Long) -> String = ::formatGoalDuration,
 ): List<GoalAlertTrigger> {
     if (!settings.alertsEnabled) return emptyList()
     val triggers = buildList {
@@ -54,9 +61,12 @@ internal fun evaluateGoalAlerts(
             add(
                 GoalAlertTrigger(
                     key = "screen_time",
-                    title = "Screen time target reached",
-                    text = "Today's usage reached ${formatGoalDuration(todayMillis)} of " +
-                        "${formatGoalDuration(targetMillis)}.",
+                    titleRes = R.string.alert_screen_time_title,
+                    textRes = R.string.alert_screen_time_text,
+                    textArgs = listOf(
+                        durationText(todayMillis),
+                        durationText(targetMillis),
+                    ),
                 )
             )
         }
@@ -66,8 +76,10 @@ internal fun evaluateGoalAlerts(
             add(
                 GoalAlertTrigger(
                     key = "reel_swipes",
-                    title = "Reel target reached",
-                    text = "$reelCount swipes today of ${settings.reelTargetSwipes}.",
+                    titleRes = R.string.alert_reel_title,
+                    textRes = R.plurals.alert_reel_text,
+                    textArgs = listOf(reelCount, settings.reelTargetSwipes),
+                    textQuantity = reelCount,
                 )
             )
         }
@@ -79,9 +91,14 @@ internal fun evaluateGoalAlerts(
                     add(
                         GoalAlertTrigger(
                             key = "category:$category",
-                            title = "$category goal reached",
-                            text = "$category is at ${formatGoalDuration(usedMillis)} of " +
-                                "${formatGoalDuration(goalMillis)} today.",
+                            titleRes = R.string.alert_category_title,
+                            textRes = R.string.alert_category_text,
+                            titleArgs = listOf(category),
+                            textArgs = listOf(
+                                category,
+                                durationText(usedMillis),
+                                durationText(goalMillis),
+                            ),
                         )
                     )
                 }
@@ -171,6 +188,7 @@ class GoalAlertWorker(
             reelCount = reelCount,
             categoryUsage = categoryUsage,
             categoryGoals = categoryGoals,
+            durationText = { appContext.goalDurationText(it) },
         )
         val today = LocalDate.now().toString()
         triggers.forEach { trigger ->
@@ -202,11 +220,25 @@ object GoalAlertNotifier {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val titleArgs = trigger.titleArgs.map { arg ->
+            if (arg is String) context.categoryDisplayName(arg) else arg
+        }
+        val textArgs = trigger.textArgs.map { arg ->
+            if (arg is String) context.categoryDisplayName(arg) else arg
+        }
+        val title = context.getString(trigger.titleRes, *titleArgs.toTypedArray())
+        val text = trigger.textQuantity?.let { quantity ->
+            context.resources.getQuantityString(
+                trigger.textRes,
+                quantity,
+                *textArgs.toTypedArray(),
+            )
+        } ?: context.getString(trigger.textRes, *textArgs.toTypedArray())
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(trigger.title)
-            .setContentText(trigger.text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(trigger.text))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .setSilent(true)
@@ -224,10 +256,10 @@ object GoalAlertNotifier {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Daily goals",
+            context.getString(R.string.notification_channel_daily_goals),
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Quiet reminders when a daily target is reached"
+            description = context.getString(R.string.notification_channel_daily_goals_desc)
             setSound(null, null)
             enableVibration(false)
         }

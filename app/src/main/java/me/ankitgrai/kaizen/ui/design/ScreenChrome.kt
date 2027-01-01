@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.ui.design
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,8 +50,8 @@ fun UsageAccessPrompt(
     modifier: Modifier = Modifier,
 ) {
     PromptMessage(
-        message = "Usage access is needed.",
-        actionLabel = "Grant access",
+        message = stringResource(R.string.usage_access_needed),
+        actionLabel = stringResource(R.string.grant_access),
         onAction = onGrantAccess,
         modifier = modifier,
     )
@@ -104,7 +106,7 @@ fun BackTopBar(
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Back",
+                    contentDescription = stringResource(R.string.action_back),
                 )
             }
         },

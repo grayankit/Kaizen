@@ -166,14 +166,4 @@ fun snapTargetMinutes(minutes: Float): Int {
     )
 }
 
-fun formatScreenTimeTarget(minutes: Int): String {
-    val hours = minutes / 60
-    val remaining = minutes % 60
-    return when {
-        hours > 0 && remaining > 0 -> "${hours}h ${remaining}m"
-        hours > 0 -> "${hours}h"
-        else -> "${remaining}m"
-    }
-}
-
 val LocalScreenTimeSettings = staticCompositionLocalOf<ScreenTimeSettings?> { null }

@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.navigation
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Build
@@ -431,9 +433,12 @@ private fun ExpandedTabDestination(
             ) {
                 CurrentScreen.entries.forEach { screen ->
                     val (label, icon) = when (screen) {
-                        CurrentScreen.Overview -> "Overview" to Icons.Outlined.Dashboard
-                        CurrentScreen.Apps -> "Apps" to Icons.Outlined.Apps
-                        CurrentScreen.History -> "History" to Icons.Outlined.History
+                        CurrentScreen.Overview ->
+                            stringResource(R.string.nav_overview) to Icons.Outlined.Dashboard
+                        CurrentScreen.Apps ->
+                            stringResource(R.string.nav_apps) to Icons.Outlined.Apps
+                        CurrentScreen.History ->
+                            stringResource(R.string.nav_history) to Icons.Outlined.History
                     }
                     NavigationRailItem(
                         selected = selected == screen,

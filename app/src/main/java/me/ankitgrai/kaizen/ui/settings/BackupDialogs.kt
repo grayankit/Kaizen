@@ -7,11 +7,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import me.ankitgrai.kaizen.R
 import me.ankitgrai.kaizen.data.backup.BackupFile
 import me.ankitgrai.kaizen.data.backup.BackupSummary
 import me.ankitgrai.kaizen.data.export.CsvExportSummary
@@ -41,59 +44,67 @@ internal fun BackupDialog(
             text = { Text(state.message) },
             confirmButton = {
                 TextButton(onClick = onDismiss) {
-                    Text("OK")
+                    Text(stringResource(R.string.action_ok))
                 }
             },
         )
         is BackupDialogState.ExportSuccess -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Backup exported") },
+            title = { Text(stringResource(R.string.backup_export_success_title)) },
             text = {
                 Text(
-                    "Saved ${summaryLine(state.summary)} and app settings."
+                    stringResource(
+                        R.string.backup_export_success_text,
+                        summaryLine(state.summary),
+                    )
                 )
             },
             confirmButton = {
                 TextButton(onClick = onDismiss) {
-                    Text("Done")
+                    Text(stringResource(R.string.action_done))
                 }
             },
         )
         is BackupDialogState.CsvExportSuccess -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("CSV exported") },
+            title = { Text(stringResource(R.string.backup_csv_success_title)) },
             text = {
-                val days = if (state.summary.trackedDays == 1) {
-                    "1 tracked day"
-                } else {
-                    "${state.summary.trackedDays} tracked days"
-                }
+                val days = pluralStringResource(
+                    R.plurals.backup_tracked_days,
+                    state.summary.trackedDays,
+                    state.summary.trackedDays,
+                )
                 Text(
-                    "Saved ${state.summary.tableCount} CSV tables for $days."
+                    stringResource(
+                        R.string.backup_csv_success_text,
+                        state.summary.tableCount,
+                        days,
+                    )
                 )
             },
             confirmButton = {
                 TextButton(onClick = onDismiss) {
-                    Text("Done")
+                    Text(stringResource(R.string.action_done))
                 }
             },
         )
         is BackupDialogState.ImportConfirm -> {
             val backupDate = formatBackupDate(state.backup.exportedAt)
+            val summary = summaryLine(state.backup.summary)
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { Text("Import backup?") },
+                title = { Text(stringResource(R.string.backup_import_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             if (backupDate != null) {
-                                "Backup from $backupDate: ${summaryLine(state.backup.summary)} and app settings."
+                                stringResource(R.string.backup_import_confirm_dated, backupDate, summary)
                             } else {
-                                "Contains ${summaryLine(state.backup.summary)} and app settings."
+                                stringResource(R.string.backup_import_confirm, summary)
                             }
                         )
                         Text(
-                            "Replaces all local data. Permissions and accessibility aren't changed.",
+                            stringResource(R.string.backup_import_warning),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -101,50 +112,54 @@ internal fun BackupDialog(
                 },
                 confirmButton = {
                     TextButton(onClick = onConfirmImport) {
-                        Text("Replace data")
+                        Text(stringResource(R.string.action_replace_data))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = onDismiss) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 },
             )
         }
         is BackupDialogState.ImportSuccess -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Backup imported") },
+            title = { Text(stringResource(R.string.backup_import_success_title)) },
             text = {
                 Text(
-                    "Restored ${summaryLine(state.summary)} and app settings."
+                    stringResource(
+                        R.string.backup_import_success_text,
+                        summaryLine(state.summary),
+                    )
                 )
             },
             confirmButton = {
                 TextButton(onClick = onDismiss) {
-                    Text("Done")
+                    Text(stringResource(R.string.action_done))
                 }
             },
         )
     }
 }
 
+@Composable
 private fun summaryLine(summary: BackupSummary): String {
-    val days = if (summary.trackedDays == 1) {
-        "1 tracked day"
-    } else {
-        "${summary.trackedDays} tracked days"
-    }
-    val reels = if (summary.reelSwipes == 1L) {
-        "1 reel swipe"
-    } else {
-        "${summary.reelSwipes} reel swipes"
-    }
-    val categories = if (summary.customCategories == 1) {
-        "1 custom category"
-    } else {
-        "${summary.customCategories} custom categories"
-    }
-    return "$days, $reels, and $categories"
+    val days = pluralStringResource(
+        R.plurals.backup_tracked_days,
+        summary.trackedDays,
+        summary.trackedDays,
+    )
+    val reels = pluralStringResource(
+        R.plurals.backup_reel_swipes,
+        summary.reelSwipes.toInt(),
+        summary.reelSwipes.toInt(),
+    )
+    val categories = pluralStringResource(
+        R.plurals.backup_custom_categories,
+        summary.customCategories,
+        summary.customCategories,
+    )
+    return stringResource(R.string.backup_summary_line, days, reels, categories)
 }
 
 private fun formatBackupDate(millis: Long): String? {

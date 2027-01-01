@@ -1,5 +1,13 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import me.ankitgrai.kaizen.ui.categoryDisplayName
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.ui.goalDurationText
+import me.ankitgrai.kaizen.ui.reelTargetText
+import me.ankitgrai.kaizen.ui.screenTimeTargetText
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -47,13 +55,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import me.ankitgrai.kaizen.data.reel.ReelAppChoice
-import me.ankitgrai.kaizen.domain.formatGoalDuration
 import me.ankitgrai.kaizen.domain.initials
 import me.ankitgrai.kaizen.settings.GoalSettings
 import me.ankitgrai.kaizen.settings.GraphStyle
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
-import me.ankitgrai.kaizen.settings.formatReelTarget
-import me.ankitgrai.kaizen.settings.formatScreenTimeTarget
 import me.ankitgrai.kaizen.settings.snapGoalMinutes
 import me.ankitgrai.kaizen.settings.snapReelTargetSwipes
 import me.ankitgrai.kaizen.ui.components.AppIcon
@@ -86,76 +91,94 @@ internal fun SettingsMenuPage(
     notificationPermissionGranted: Boolean = true,
     onOpen: (SettingsPage) -> Unit,
 ) {
+    val screenTimeDescription = screenTime?.let { screenTimeTargetText(it.targetMinutes) }
+        ?: stringResource(R.string.settings_daily_target)
+    val categoryGoalDescription = pluralStringResource(
+        R.plurals.settings_goal_count,
+        categoryGoalCount,
+        categoryGoalCount,
+    )
+    val alertsDescription = when {
+        !alertsEnabled -> stringResource(R.string.state_off)
+        !notificationPermissionGranted -> stringResource(R.string.settings_alerts_on_needs_permission)
+        else -> stringResource(R.string.state_on)
+    }
+    val reelCounterDescription = if (serviceOn) {
+        stringResource(R.string.settings_counting_on)
+    } else {
+        stringResource(R.string.counting_off)
+    }
+    val appearanceDescription = stringResource(
+        R.string.settings_appearance_summary,
+        themeLabel,
+        modeLabel,
+    )
+    val widgetsDescription = stringResource(
+        R.string.settings_widget_opacity_summary,
+        widgetOpacity,
+    )
+    val graphStyleDescription = stringResource(graphStyle.labelRes)
     val categories = listOf(
         SettingsCategory(
-            group = "Usage",
-            title = "Screen time",
-            description = screenTime?.let { formatScreenTimeTarget(it.targetMinutes) }
-                ?: "Daily target",
+            group = stringResource(R.string.settings_group_usage),
+            title = stringResource(R.string.settings_screen_time),
+            description = screenTimeDescription,
             icon = Icons.Outlined.Timer,
             page = SettingsPage.ScreenTime,
             terms = listOf("target", "maximum", "categories", "daily"),
         ),
         SettingsCategory(
-            group = "Usage",
-            title = "Category goals",
-            description = if (categoryGoalCount > 0) {
-                if (categoryGoalCount == 1) "1 goal" else "$categoryGoalCount goals"
-            } else {
-                "0 goals"
-            },
+            group = stringResource(R.string.settings_group_usage),
+            title = stringResource(R.string.settings_category_goals),
+            description = categoryGoalDescription,
             icon = Icons.Outlined.Flag,
             page = SettingsPage.CategoryGoals,
             terms = listOf("goal", "category", "limit", "target", "social", "video", "daily"),
         ),
         SettingsCategory(
-            group = "Usage",
-            title = "Alerts",
-            description = when {
-                !alertsEnabled -> "Off"
-                !notificationPermissionGranted -> "On · Needs permission"
-                else -> "On"
-            },
+            group = stringResource(R.string.settings_group_usage),
+            title = stringResource(R.string.settings_alerts),
+            description = alertsDescription,
             icon = Icons.Outlined.Notifications,
             page = SettingsPage.Alerts,
             terms = listOf("notification", "reminder", "target", "goal", "reel", "swipe", "quiet"),
         ),
         SettingsCategory(
-            group = "Usage",
-            title = "Reel counter",
-            description = if (serviceOn) "Counting is on" else "Counting is off",
+            group = stringResource(R.string.settings_group_usage),
+            title = stringResource(R.string.settings_reel_counter),
+            description = reelCounterDescription,
             icon = Icons.Outlined.PlayCircle,
             page = SettingsPage.Reels,
             terms = listOf("accessibility", "battery", "instagram", "youtube", "tiktok", "swipe"),
         ),
         SettingsCategory(
-            group = "App",
-            title = "Appearance",
-            description = "$themeLabel · $modeLabel",
+            group = stringResource(R.string.settings_group_app),
+            title = stringResource(R.string.settings_appearance),
+            description = appearanceDescription,
             icon = Icons.Outlined.Palette,
             page = SettingsPage.Appearance,
             terms = listOf("theme", "oled", "dark", "light", "material", "palette"),
         ),
         SettingsCategory(
-            group = "App",
-            title = "Widgets",
-            description = "$widgetOpacity% background",
+            group = stringResource(R.string.settings_group_app),
+            title = stringResource(R.string.settings_widgets),
+            description = widgetsDescription,
             icon = Icons.Outlined.Widgets,
             page = SettingsPage.Widgets,
             terms = listOf("opacity", "wallpaper", "home screen"),
         ),
         SettingsCategory(
-            group = "Graph",
-            title = "Chart style",
-            description = graphStyle.label,
+            group = stringResource(R.string.settings_group_graph),
+            title = stringResource(R.string.settings_chart_style),
+            description = graphStyleDescription,
             icon = Icons.Outlined.ShowChart,
             page = SettingsPage.Graph,
             terms = listOf("graph", "chart", "line", "bar", "style", "visual"),
         ),
         SettingsCategory(
-            group = "Data",
-            title = "Backup & restore",
-            description = "Export or import",
+            group = stringResource(R.string.settings_group_data),
+            title = stringResource(R.string.settings_backup),
+            description = stringResource(R.string.settings_backup_description),
             icon = Icons.Outlined.ImportExport,
             page = SettingsPage.Backup,
             terms = listOf("export", "import", "backup", "restore", "json", "csv", "file", "data"),
@@ -195,17 +218,27 @@ internal fun ScreenTimePage(
     hasUsageAccess: Boolean = true,
     onOpenUsageAccess: () -> Unit = {},
 ) {
-    val target = minutes?.let { formatScreenTimeTarget(it) } ?: "Unavailable"
+    val target = minutes?.let { screenTimeTargetText(it) }
+        ?: stringResource(R.string.value_unavailable)
     val categorySubtitle = if (customCount > 0) {
-        "$customCount custom, ${totalCount - customCount} default"
+        stringResource(
+            R.string.settings_categories_summary,
+            customCount,
+            totalCount - customCount,
+        )
     } else {
-        "$totalCount default categories"
+        stringResource(R.string.settings_categories_default_summary, totalCount)
     }
+    val targetTitle = stringResource(R.string.settings_daily_target)
+    val manageCategoriesTitle = stringResource(R.string.settings_manage_categories)
+    val usageAccessTitle = stringResource(R.string.settings_usage_access)
+    val usageAccessOn = stringResource(R.string.state_on)
+    val usageAccessOff = stringResource(R.string.settings_usage_access_off)
     val rows = listOf(
-        MenuItem("Daily target", "Today's goal", "target") {
+        MenuItem(targetTitle, stringResource(R.string.settings_todays_goal), "target") {
             SettingsMenuRow(
                 icon = Icons.Outlined.HourglassEmpty,
-                title = "Daily target",
+                title = targetTitle,
                 description = null,
                 onClick = onTarget,
                 trailing = {
@@ -217,27 +250,27 @@ internal fun ScreenTimePage(
                 },
             )
         },
-        MenuItem("Manage categories", categorySubtitle, "categories") {
+        MenuItem(
+            manageCategoriesTitle,
+            categorySubtitle,
+            "categories",
+        ) {
             SettingsCategoryRow(
                 icon = Icons.Outlined.Category,
-                title = "Manage categories",
+                title = manageCategoriesTitle,
                 description = categorySubtitle,
                 onClick = onManageCategories,
             )
         },
         MenuItem(
-            "Usage access",
-            if (hasUsageAccess) "On" else "Off. Required for screen time",
+            usageAccessTitle,
+            if (hasUsageAccess) usageAccessOn else usageAccessOff,
             "permission usage access screen time",
         ) {
             SettingsCategoryRow(
                 icon = Icons.Outlined.Timer,
-                title = "Usage access",
-                description = if (hasUsageAccess) {
-                    "On"
-                } else {
-                    "Off. Required for screen time"
-                },
+                title = usageAccessTitle,
+                description = if (hasUsageAccess) usageAccessOn else usageAccessOff,
                 onClick = onOpenUsageAccess,
             )
         },
@@ -246,7 +279,7 @@ internal fun ScreenTimePage(
         SettingsEmptySearch(query)
         return
     }
-    SettingsMenuHeader("Targets & access")
+    SettingsMenuHeader(stringResource(R.string.settings_targets_access_header))
     SettingsMenuCard {
         rows.forEachIndexed { index, item ->
             if (index > 0) SettingsMenuDivider()
@@ -279,18 +312,25 @@ internal fun CategoryGoalsPage(
         SettingsEmptySearch(query)
         return
     }
-    SettingsMenuHeader("Daily goals")
+    SettingsMenuHeader(stringResource(R.string.settings_daily_goals_header))
     SettingsMenuCard {
         shown.forEachIndexed { index, category ->
             if (index > 0) SettingsMenuDivider()
             val goal = goals[category]
             val used = todayUsage[category] ?: 0L
             SettingsMenuRow(
-                title = category,
+                title = categoryDisplayName(category),
                 description = if (goal != null) {
-                    "Today ${formatGoalDuration(used)} · Goal ${formatScreenTimeTarget(goal)}"
+                    stringResource(
+                        R.string.settings_category_goal_today_set,
+                        goalDurationText(used),
+                        screenTimeTargetText(goal),
+                    )
                 } else {
-                    "Today ${formatGoalDuration(used)} · No goal"
+                    stringResource(
+                        R.string.settings_category_goal_today_none,
+                        goalDurationText(used),
+                    )
                 },
                 onClick = { editingCategory = category },
                 leading = {
@@ -311,7 +351,8 @@ internal fun CategoryGoalsPage(
                 },
                 trailing = {
                     Text(
-                        text = goal?.let { formatScreenTimeTarget(it) } ?: "Set",
+                        text = goal?.let { screenTimeTargetText(it) }
+                            ?: stringResource(R.string.action_set),
                         color = if (goal != null) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -324,14 +365,14 @@ internal fun CategoryGoalsPage(
         }
     }
     Text(
-        text = "Gentle daily targets. Reset each day.",
+        text = stringResource(R.string.settings_daily_goals_helper),
         modifier = Modifier.padding(start = 8.dp, top = 14.dp, end = 8.dp),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     editingCategory?.let { category ->
         CategoryGoalDialog(
-            category = category,
+            category = categoryDisplayName(category),
             currentGoalMinutes = goals[category],
             usedMillis = todayUsage[category] ?: 0L,
             onDismiss = { editingCategory = null },
@@ -382,17 +423,17 @@ internal fun AlertsPage(
         SettingsEmptySearch(query)
         return
     }
-    SettingsMenuHeader("Notifications")
+    SettingsMenuHeader(stringResource(R.string.settings_notifications_header))
     SettingsMenuCard {
         if (!hasNotificationPermission) {
             SettingsMenuRow(
                 icon = Icons.Outlined.NotificationsOff,
-                title = "Notification permission",
-                description = "Off. Needed for alerts",
+                title = stringResource(R.string.settings_notification_permission),
+                description = stringResource(R.string.settings_notification_permission_off),
                 onClick = onRequestPermission,
                 trailing = {
                     Text(
-                        text = "Allow",
+                        text = stringResource(R.string.action_allow),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -402,33 +443,39 @@ internal fun AlertsPage(
         }
         SettingsMenuSwitch(
             icon = Icons.Outlined.Notifications,
-            title = "Goal alerts",
-            description = "Quiet reminders on this device.",
+            title = stringResource(R.string.settings_goal_alerts),
+            description = stringResource(R.string.settings_goal_alerts_desc),
             checked = alertsEnabled,
             onCheckedChange = onAlertsEnabled,
         )
     }
     Box(modifier = Modifier.padding(bottom = 16.dp))
     if (alertsEnabled) {
-        SettingsMenuHeader("Alert me when")
+        SettingsMenuHeader(stringResource(R.string.settings_alert_when_header))
         SettingsMenuCard {
             SettingsMenuSwitch(
-                title = "Screen time target",
-                description = "Today at ${formatScreenTimeTarget(targetMinutes)}",
+                title = stringResource(R.string.settings_alert_screen_time_target),
+                description = stringResource(
+                    R.string.settings_alert_screen_time_desc,
+                    screenTimeTargetText(targetMinutes),
+                ),
                 checked = screenTimeAlert,
                 onCheckedChange = onScreenTimeAlert,
             )
             SettingsMenuDivider()
             SettingsMenuSwitch(
-                title = "Category goals",
-                description = "At a category goal",
+                title = stringResource(R.string.settings_alert_category_goals),
+                description = stringResource(R.string.settings_alert_category_desc),
                 checked = categoryAlert,
                 onCheckedChange = onCategoryAlert,
             )
             SettingsMenuDivider()
             SettingsMenuSwitch(
-                title = "Reel swipes",
-                description = "At ${formatReelTarget(reelTargetSwipes)} today",
+                title = stringResource(R.string.settings_alert_reel_swipes),
+                description = stringResource(
+                    R.string.settings_alert_reel_desc,
+                    reelTargetText(reelTargetSwipes),
+                ),
                 checked = reelAlert,
                 onCheckedChange = onReelAlert,
             )
@@ -442,14 +489,14 @@ internal fun AlertsPage(
             }
         }
         Text(
-            text = "Checked about every 30 minutes. Each target alerts once a day.",
+            text = stringResource(R.string.settings_alert_schedule_helper),
             modifier = Modifier.padding(start = 8.dp, top = 14.dp, end = 8.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
         Text(
-            text = "Turn on for quiet local reminders.",
+            text = stringResource(R.string.settings_alert_off_helper),
             modifier = Modifier.padding(start = 8.dp, top = 14.dp, end = 8.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -464,6 +511,7 @@ private fun ReelTargetRow(
     onChangeFinished: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val sliderDescription = stringResource(R.string.settings_reel_target_desc)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -480,13 +528,13 @@ private fun ReelTargetRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = "Reel target",
+                    text = stringResource(R.string.settings_reel_target),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
             Text(
-                text = formatReelTarget(swipes),
+                text = reelTargetText(swipes),
                 modifier = Modifier.padding(start = 12.dp),
                 color = scheme.primary,
                 fontWeight = FontWeight.SemiBold,
@@ -502,7 +550,7 @@ private fun ReelTargetRow(
             valueRange = GoalSettings.MIN_REEL_TARGET.toFloat()..
                 GoalSettings.MAX_REEL_TARGET.toFloat(),
             modifier = Modifier.semantics {
-                contentDescription = "Daily reel swipe target"
+                contentDescription = sliderDescription
             },
         )
     }
@@ -519,29 +567,29 @@ internal fun ReelPage(
     onOpenBattery: () -> Unit,
     onCheckedChange: (String, Boolean) -> Unit,
 ) {
+    val openLabel = stringResource(R.string.action_open)
+    val serviceOnText = stringResource(R.string.state_on)
+    val serviceOffText = stringResource(R.string.settings_accessibility_off)
+    val accessibilityTitle = stringResource(R.string.settings_accessibility_service)
+    val appInfoTitle = stringResource(R.string.settings_kaizen_app_info)
+    val appInfoDescription = stringResource(R.string.settings_kaizen_app_info_desc)
+    val batteryTitle = stringResource(R.string.settings_battery)
+    val batteryDescription = stringResource(R.string.settings_battery_desc)
     val setup = buildList {
         add(
             MenuItem(
-                "Accessibility service",
-                if (serviceOn) {
-                    "On"
-                } else {
-                    "Off. Enable in Accessibility."
-                },
+                accessibilityTitle,
+                if (serviceOn) serviceOnText else serviceOffText,
                 "accessibility",
             ) {
                 SettingsMenuRow(
                     icon = Icons.Outlined.PlayCircle,
-                    title = "Accessibility service",
-                    description = if (serviceOn) {
-                        "On"
-                    } else {
-                        "Off. Enable in Accessibility."
-                    },
+                    title = accessibilityTitle,
+                    description = if (serviceOn) serviceOnText else serviceOffText,
                     onClick = onOpenAccessibility,
                     trailing = {
                         Text(
-                            text = "Open",
+                            text = openLabel,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -552,18 +600,18 @@ internal fun ReelPage(
         if (!serviceOn) {
             add(
                 MenuItem(
-                    "Kaizen App info",
-                    "If blocked, allow restricted settings in App info.",
+                    appInfoTitle,
+                    appInfoDescription,
                     "restricted app info menu",
                 ) {
                     SettingsMenuRow(
                         icon = Icons.Outlined.Settings,
-                        title = "Kaizen App info",
-                        description = "If blocked, allow restricted settings in App info.",
+                        title = appInfoTitle,
+                        description = appInfoDescription,
                         onClick = onOpenAppInfo,
                         trailing = {
                             Text(
-                                text = "Open",
+                                text = openLabel,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -573,15 +621,15 @@ internal fun ReelPage(
             )
         }
         add(
-            MenuItem("Battery", "Set to Unrestricted", "battery") {
+            MenuItem(batteryTitle, batteryDescription, "battery") {
                 SettingsMenuRow(
                     icon = Icons.Outlined.BatteryChargingFull,
-                    title = "Battery",
-                    description = "Set to Unrestricted",
+                    title = batteryTitle,
+                    description = batteryDescription,
                     onClick = onOpenBattery,
                     trailing = {
                         Text(
-                            text = "Open",
+                            text = openLabel,
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -601,9 +649,9 @@ internal fun ReelPage(
         return
     }
     if (setup.isNotEmpty()) {
-        SettingsMenuHeader("Service")
+        SettingsMenuHeader(stringResource(R.string.settings_service_header))
         Text(
-            text = "Counts swipes only. Doesn't read captions or messages.",
+            text = stringResource(R.string.settings_reels_service_note),
             modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 10.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -616,10 +664,10 @@ internal fun ReelPage(
         }
         Box(modifier = Modifier.padding(bottom = 16.dp))
     }
-    SettingsMenuHeader("Apps")
+    SettingsMenuHeader(stringResource(R.string.settings_reels_apps_header))
     if (apps.isEmpty() && query.isBlank()) {
         Text(
-            text = "No reel apps installed.",
+            text = stringResource(R.string.settings_no_reel_apps),
             modifier = Modifier.padding(horizontal = 8.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -663,7 +711,7 @@ internal fun GraphPage(
         SettingsEmptySearch(query)
         return
     }
-    SettingsMenuHeader("Style")
+    SettingsMenuHeader(stringResource(R.string.settings_style_header))
     SettingsMenuCard {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -680,7 +728,7 @@ internal fun GraphPage(
                     modifier = Modifier.size(22.dp),
                 )
                 Text(
-                    text = "Chart style",
+                    text = stringResource(R.string.settings_chart_style),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -722,18 +770,19 @@ internal fun AppearancePage(
         listOf("appearance", "theme", "color", "palette", themeId.label).any {
             it.contains(query.trim(), ignoreCase = true)
         }
-    val showMode = query.isBlank() || "mode" in query.lowercase() || mode.label.contains(query, true)
+    val modeLabel = stringResource(mode.labelRes)
+    val showMode = query.isBlank() || "mode" in query.lowercase() || modeLabel.contains(query, true)
     val showOled = query.isBlank() || "oled" in query.lowercase() || "black" in query.lowercase()
     if (!showColors && !showMode && !showOled) {
         SettingsEmptySearch(query)
         return
     }
     if (showColors) {
-        SettingsMenuHeader("Colors")
+        SettingsMenuHeader(stringResource(R.string.settings_colors_header))
         SettingsMenuCard {
             SettingsCategoryRow(
                 icon = Icons.Outlined.Palette,
-                title = "Color theme",
+                title = stringResource(R.string.settings_color_theme),
                 description = themeId.label,
                 onClick = { showThemePicker = true },
             )
@@ -753,13 +802,13 @@ internal fun AppearancePage(
         )
     }
     if (showMode || showOled) {
-        SettingsMenuHeader("Display")
+        SettingsMenuHeader(stringResource(R.string.settings_display_header))
         SettingsMenuCard {
             if (showMode) {
                 Column(modifier = Modifier.padding(bottom = 8.dp)) {
                     SettingsMenuRow(
                         icon = Icons.Outlined.Palette,
-                        title = "Theme mode",
+                        title = stringResource(R.string.settings_theme_mode),
                         description = null,
                         onClick = null,
                     )
@@ -770,7 +819,7 @@ internal fun AppearancePage(
                         val scheme = MaterialTheme.colorScheme
                         ThemeMode.entries.forEach { choice ->
                             SelectableChip(
-                                label = choice.label,
+                                label = stringResource(choice.labelRes),
                                 selected = choice == mode,
                                 onClick = { onMode(choice) },
                                 selectedContainer = scheme.primary,
@@ -787,11 +836,11 @@ internal fun AppearancePage(
             if (showOled) {
                 SettingsMenuSwitch(
                     icon = Icons.Outlined.DarkMode,
-                    title = "OLED black",
+                    title = stringResource(R.string.settings_oled_black),
                     description = if (oledAvailable) {
-                        "Black background in dark mode"
+                        stringResource(R.string.settings_oled_desc)
                     } else {
-                        "Dark mode only"
+                        stringResource(R.string.settings_oled_dark_only)
                     },
                     checked = oled,
                     onCheckedChange = onOled,
@@ -812,49 +861,49 @@ internal fun BackupPage(
 ) {
     val rows = listOf(
         MenuItem(
-            "Export backup",
-            "Usage history, goals, and settings",
+            stringResource(R.string.settings_export_backup),
+            stringResource(R.string.settings_export_backup_desc),
             "export save backup json file data",
         ) {
             SettingsMenuRow(
                 icon = Icons.Outlined.FileUpload,
-                title = "Export backup",
+                title = stringResource(R.string.settings_export_backup),
                 description = if (busy) {
-                    "Working…"
+                    stringResource(R.string.working_dots)
                 } else {
-                    "Usage history, goals, and settings"
+                    stringResource(R.string.settings_export_backup_desc)
                 },
                 onClick = if (busy) null else onExport,
             )
         },
         MenuItem(
-            "Export CSV",
-            "CSV tables in a ZIP",
+            stringResource(R.string.settings_export_csv),
+            stringResource(R.string.settings_export_csv_desc),
             "export csv spreadsheet excel sheet table zip file data",
         ) {
             SettingsMenuRow(
                 icon = Icons.Outlined.TableChart,
-                title = "Export CSV",
+                title = stringResource(R.string.settings_export_csv),
                 description = if (busy) {
-                    "Working…"
+                    stringResource(R.string.working_dots)
                 } else {
-                    "CSV tables in a ZIP"
+                    stringResource(R.string.settings_export_csv_desc)
                 },
                 onClick = if (busy) null else onExportCsv,
             )
         },
         MenuItem(
-            "Import backup",
-            "Replace local data from a backup",
+            stringResource(R.string.settings_import_backup),
+            stringResource(R.string.settings_import_backup_desc),
             "import restore backup json file data",
         ) {
             SettingsMenuRow(
                 icon = Icons.Outlined.FileDownload,
-                title = "Import backup",
+                title = stringResource(R.string.settings_import_backup),
                 description = if (busy) {
-                    "Working…"
+                    stringResource(R.string.working_dots)
                 } else {
-                    "Replace local data from a backup"
+                    stringResource(R.string.settings_import_backup_desc)
                 },
                 onClick = if (busy) null else onImport,
             )
@@ -864,7 +913,7 @@ internal fun BackupPage(
         SettingsEmptySearch(query)
         return
     }
-    SettingsMenuHeader("Data")
+    SettingsMenuHeader(stringResource(R.string.settings_data_header))
     SettingsMenuCard {
         rows.forEachIndexed { index, item ->
             if (index > 0) SettingsMenuDivider()
@@ -872,7 +921,7 @@ internal fun BackupPage(
         }
     }
     Text(
-        text = "Files stay local. Permissions and accessibility service aren't included.",
+        text = stringResource(R.string.settings_backup_local_note),
         modifier = Modifier.padding(start = 8.dp, top = 14.dp, end = 8.dp),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -905,7 +954,7 @@ internal fun WidgetsPage(
         SettingsEmptySearch(query)
         return
     }
-    SettingsMenuHeader("Home screen")
+    SettingsMenuHeader(stringResource(R.string.settings_home_screen_header))
     SettingsMenuCard {
         WidgetOpacityRow(
             percent = percent,
@@ -917,7 +966,7 @@ internal fun WidgetsPage(
         )
     }
     Text(
-        text = "Add from home screen → Widgets.",
+        text = stringResource(R.string.settings_widgets_note),
         modifier = Modifier.padding(start = 8.dp, top = 14.dp, end = 8.dp),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,

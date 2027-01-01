@@ -1,5 +1,8 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -125,7 +128,7 @@ fun ReelDetailScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        BackTopBar(title = "Reel history", onBack = onBack, tintContent = false)
+        BackTopBar(title = stringResource(R.string.reel_history_title), onBack = onBack, tintContent = false)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -170,7 +173,7 @@ fun ReelDetailScreen(
                             count = reelDays[date]?.sumOf { it.count } ?: 0,
                         )
                     },
-                    title = "Daily reel counts",
+                    title = stringResource(R.string.reel_daily_counts),
                     period = pager.period,
                     countingEnabled = countingEnabled,
                     selectedDate = pager.selectedDate,
@@ -229,7 +232,11 @@ private fun ReelDayTotal(
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                text = if (date == today) "Today" else date.formatWeekdayDate(locale),
+                text = if (date == today) {
+                    stringResource(R.string.period_today)
+                } else {
+                    date.formatWeekdayDate(locale)
+                },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -259,7 +266,7 @@ private fun ReelAppsCard(
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                text = "By app",
+                text = stringResource(R.string.reel_by_app),
                 modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
@@ -267,7 +274,7 @@ private fun ReelAppsCard(
             Text(
                 text = when {
                     hour != null && hour in 0..23 -> formatHourRange(hour, locale)
-                    date == today -> "Today"
+                    date == today -> stringResource(R.string.period_today)
                     else -> date.formatWeekdayDate(locale)
                 },
                 style = MaterialTheme.typography.bodyMedium,
@@ -290,19 +297,19 @@ private fun ReelCountingOffCard(
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                text = "Counting is off",
+                text = stringResource(R.string.counting_off),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Needs the accessibility service.",
+                text = stringResource(R.string.needs_accessibility_service),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(12.dp))
             Button(onClick = onSetupReels) {
-                Text("Set up counting")
+                Text(stringResource(R.string.set_up_counting))
             }
         }
     }
@@ -316,7 +323,7 @@ private fun ReelHoursUnavailable() {
         colors = CardDefaults.cardColors(containerColor = chartSurfaceColor()),
     ) {
         Text(
-            text = "Hourly data unavailable.",
+            text = stringResource(R.string.hourly_data_unavailable),
             modifier = Modifier.padding(20.dp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -341,7 +348,7 @@ private fun ReelHourChart(
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Text(
-                text = "Reels by hour",
+                text = stringResource(R.string.reel_reels_by_hour),
                 modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -354,7 +361,7 @@ private fun ReelHourChart(
                 today = today,
                 onHourSelected = onHourSelected,
                 valueDescription = { count ->
-                    if (count == 1L) "1 reel" else "$count reels"
+                    pluralStringResource(R.plurals.reel_count, count.toInt(), count.toInt())
                 },
             )
             if (selectedHour in 0..23) {
@@ -378,7 +385,7 @@ private fun ReelHourChart(
             if (partial) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Earlier hours weren't saved.",
+                    text = stringResource(R.string.reel_earlier_hours_not_saved),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -420,7 +427,7 @@ private fun ReelTrendChart(
             if (periodTotal == 0) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "No reel swipes counted.",
+                    text = stringResource(R.string.reel_none_counted),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -442,7 +449,11 @@ private fun ReelTrendChart(
                         } else {
                             null
                         },
-                        contentDescription = "${day.date.formatWeekdayDate(locale)}, ${day.count}",
+                        contentDescription = stringResource(
+                            R.string.chart_point_description,
+                            day.date.formatWeekdayDate(locale),
+                            day.count.toString(),
+                        ),
                     )
                 },
                 selectedId = selected?.date?.toString(),
@@ -459,7 +470,7 @@ private fun ReelTrendChart(
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = if (selected.date == today) {
-                        "Today"
+                        stringResource(R.string.period_today)
                     } else {
                         selected.date.formatWeekdayDate(locale)
                     },
@@ -468,7 +479,7 @@ private fun ReelTrendChart(
                 )
                 if (!countingEnabled && selected.count == 0) {
                     Text(
-                        text = "Counting is off",
+                        text = stringResource(R.string.counting_off),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

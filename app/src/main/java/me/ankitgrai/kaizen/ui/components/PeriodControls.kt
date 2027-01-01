@@ -1,5 +1,8 @@
 package me.ankitgrai.kaizen.ui.components
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.ui.durationText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +33,6 @@ import java.time.LocalDate
 import java.util.Locale
 import me.ankitgrai.kaizen.domain.UsagePeriod
 import me.ankitgrai.kaizen.domain.canAdvance
-import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.domain.periodLabel
 import me.ankitgrai.kaizen.domain.shiftPeriod
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
@@ -155,11 +157,15 @@ fun PeriodControls(
     }
 }
 
-private fun pickDescription(period: UsagePeriod, label: String): String = when (period) {
-    UsagePeriod.DAY -> "Choose a day, $label"
-    UsagePeriod.WEEK -> "Choose a week, $label"
-    UsagePeriod.MONTH -> "Choose a month, $label"
-}
+@Composable
+private fun pickDescription(period: UsagePeriod, label: String): String = stringResource(
+    when (period) {
+        UsagePeriod.DAY -> R.string.period_choose_day_desc
+        UsagePeriod.WEEK -> R.string.period_choose_week_desc
+        UsagePeriod.MONTH -> R.string.period_choose_month_desc
+    },
+    label,
+)
 
 @Composable
 fun PeriodSummaryCard(
@@ -170,9 +176,18 @@ fun PeriodSummaryCard(
     loading: Boolean,
     error: String?,
     modifier: Modifier = Modifier,
-    loadingCaption: String = "Fetching usage",
+    loadingCaption: String? = null,
     onRetry: (() -> Unit)? = null,
 ) {
+    val heading = periodUsageHeading(period)
+    val resolvedLoadingCaption = loadingCaption ?: stringResource(R.string.period_fetching_usage)
+    val caption = periodSummaryCaption(
+        loading = loading,
+        error = error,
+        recordedEmpty = recordedEmpty,
+        averageMillis = averageMillis,
+        loadingCaption = resolvedLoadingCaption,
+    )
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -182,25 +197,23 @@ fun PeriodSummaryCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = periodUsageHeading(period),
+            text = heading,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            text = if (loading) "Loading…" else formatDuration(totalMillis),
+            text = if (loading) {
+                stringResource(R.string.loading_dots)
+            } else {
+                durationText(totalMillis)
+            },
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
         )
         Text(
-            text = periodSummaryCaption(
-                loading = loading,
-                error = error,
-                recordedEmpty = recordedEmpty,
-                averageMillis = averageMillis,
-                loadingCaption = loadingCaption,
-            ),
+            text = caption,
             color = if (error != null && !loading) {
                 MaterialTheme.colorScheme.error
             } else {
@@ -214,18 +227,22 @@ fun PeriodSummaryCard(
                 modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
             ) {
-                Text("Retry")
+                Text(stringResource(R.string.action_retry))
             }
         }
     }
 }
 
-private fun periodUsageHeading(period: UsagePeriod): String = when (period) {
-    UsagePeriod.DAY -> "DAILY USAGE"
-    UsagePeriod.WEEK -> "WEEKLY USAGE"
-    UsagePeriod.MONTH -> "MONTHLY USAGE"
-}
+@Composable
+private fun periodUsageHeading(period: UsagePeriod): String = stringResource(
+    when (period) {
+        UsagePeriod.DAY -> R.string.period_daily_usage
+        UsagePeriod.WEEK -> R.string.period_weekly_usage
+        UsagePeriod.MONTH -> R.string.period_monthly_usage
+    },
+)
 
+@Composable
 private fun periodSummaryCaption(
     loading: Boolean,
     error: String?,
@@ -235,6 +252,6 @@ private fun periodSummaryCaption(
 ): String {
     if (loading) return loadingCaption
     if (error != null) return error
-    if (recordedEmpty) return "No usage recorded"
-    return "Daily average: ${formatDuration(averageMillis)}"
+    if (recordedEmpty) return stringResource(R.string.period_no_usage_recorded)
+    return stringResource(R.string.period_daily_average, durationText(averageMillis))
 }

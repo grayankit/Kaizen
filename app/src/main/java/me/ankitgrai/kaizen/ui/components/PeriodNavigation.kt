@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.ui.components
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +56,7 @@ fun PeriodNavigation(
     ) {
         PeriodStepIcon(
             icon = Icons.AutoMirrored.Outlined.ArrowLeft,
-            description = "Previous period",
+            description = stringResource(R.string.period_previous_period),
             enabled = true,
             onClick = onPrevious,
         )
@@ -94,7 +96,7 @@ fun PeriodNavigation(
         }
         PeriodStepIcon(
             icon = Icons.AutoMirrored.Outlined.ArrowRight,
-            description = "Next period",
+            description = stringResource(R.string.period_next_period),
             enabled = canGoForward,
             onClick = onNext,
         )

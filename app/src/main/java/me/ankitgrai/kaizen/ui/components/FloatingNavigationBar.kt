@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.ui.components
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -150,7 +152,7 @@ fun FloatingNavigationBar(
             horizontalArrangement = Arrangement.spacedBy(itemGap),
         ) {
             NavigationItem(
-                label = "Overview",
+                label = stringResource(R.string.nav_overview),
                 width = itemWidth,
                 height = itemHeight,
                 horizontalPadding = itemHorizontalPadding,
@@ -166,7 +168,7 @@ fun FloatingNavigationBar(
                 onScreenSelected(CurrentScreen.Overview)
             }
             NavigationItem(
-                label = "Apps",
+                label = stringResource(R.string.nav_apps),
                 width = itemWidth,
                 height = itemHeight,
                 horizontalPadding = itemHorizontalPadding,
@@ -182,7 +184,7 @@ fun FloatingNavigationBar(
                 onScreenSelected(CurrentScreen.Apps)
             }
             NavigationItem(
-                label = "History",
+                label = stringResource(R.string.nav_history),
                 width = itemWidth,
                 height = itemHeight,
                 horizontalPadding = itemHorizontalPadding,

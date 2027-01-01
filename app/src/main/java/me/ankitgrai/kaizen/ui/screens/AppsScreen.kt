@@ -1,5 +1,13 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import me.ankitgrai.kaizen.ui.categoryDisplayName
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.data.localizedMessage
+import me.ankitgrai.kaizen.ui.durationText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -54,7 +62,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
-import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.ui.components.AppSearchBar
 import me.ankitgrai.kaizen.ui.components.AppUsageRow
 import me.ankitgrai.kaizen.ui.components.CategoryFilter
@@ -72,11 +79,11 @@ import me.ankitgrai.kaizen.ui.theme.KaizenTheme
 import me.ankitgrai.kaizen.ui.theme.MotionTokens
 import me.ankitgrai.kaizen.viewmodel.UsageViewModel
 
-private val SORT_OPTIONS = listOf(
-    "Most used",
-    "Least used",
-    "Alphabetical"
-)
+private enum class AppSort(@StringRes val labelRes: Int) {
+    MostUsed(R.string.apps_sort_most_used),
+    LeastUsed(R.string.apps_sort_least_used),
+    Alphabetical(R.string.apps_sort_alphabetical),
+}
 
 @Composable
 fun AppsScreen(
@@ -86,12 +93,13 @@ fun AppsScreen(
     var searchQuery by rememberSaveable {
         mutableStateOf("")
     }
+    val context = LocalContext.current
 
     var selectedCategory by rememberSaveable {
         mutableStateOf("All")
     }
 
-    var selectedSort by rememberSaveable { mutableStateOf(SORT_OPTIONS[0]) }
+    var selectedSort by rememberSaveable { mutableStateOf(AppSort.MostUsed) }
 
     var sortMenuExpanded by remember {
         mutableStateOf(false)
@@ -123,7 +131,10 @@ fun AppsScreen(
                             createCategoryError = null
                         },
                         onFailure = { error ->
-                            createCategoryError = error.message ?: "Failed to create category"
+                            createCategoryError = error.localizedMessage(
+                                context,
+                                R.string.error_create_category,
+                            )
                         }
                     )
                 }
@@ -162,9 +173,9 @@ fun AppsScreen(
             matchesSearch && matchesCategory && matchesUsage
         }
         when (selectedSort) {
-            SORT_OPTIONS[1] -> matchingApps.sortedBy { it.totalUsageMillis }
-            SORT_OPTIONS[2] -> matchingApps.sortedBy { it.name.lowercase() }
-            else -> matchingApps.sortedByDescending { it.totalUsageMillis }
+            AppSort.LeastUsed -> matchingApps.sortedBy { it.totalUsageMillis }
+            AppSort.Alphabetical -> matchingApps.sortedBy { it.name.lowercase() }
+            AppSort.MostUsed -> matchingApps.sortedByDescending { it.totalUsageMillis }
         }
 
     }
@@ -206,7 +217,7 @@ fun AppsScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         item {
-            ScreenHeader(title = "Apps")
+            ScreenHeader(title = stringResource(R.string.apps_title))
         }
 
         item {
@@ -235,10 +246,15 @@ fun AppsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Your apps",
+                        text = stringResource(R.string.apps_your_apps),
                         modifier = Modifier.semantics { heading() },
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
+                    )
+                    val selectedSortLabel = stringResource(selectedSort.labelRes)
+                    val sortDescription = stringResource(
+                        R.string.apps_sort_description,
+                        selectedSortLabel,
                     )
                     Box {
                         Row(
@@ -249,14 +265,14 @@ fun AppsScreen(
                                 .roundedClickable(RoundedCornerShape(50)) { sortMenuExpanded = true }
                                 .semantics {
                                     role = Role.Button
-                                    contentDescription = "Sort apps, currently $selectedSort"
+                                    contentDescription = sortDescription
                                 }
                                 .padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = "Sort: $selectedSort",
+                                text = stringResource(R.string.apps_sort_label, selectedSortLabel),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
@@ -271,15 +287,15 @@ fun AppsScreen(
                             expanded = sortMenuExpanded,
                             onDismissRequest = { sortMenuExpanded = false }
                         ) {
-                            SORT_OPTIONS.forEach { option ->
+                            AppSort.entries.forEach { option ->
                                 val isSelected = option == selectedSort
                                 DropdownMenuItem(
-                                    text = { Text(option) },
+                                    text = { Text(stringResource(option.labelRes)) },
                                     trailingIcon = if (isSelected) {
                                         {
                                             Icon(
                                                 imageVector = Icons.Outlined.Check,
-                                                contentDescription = "Selected",
+                                                contentDescription = stringResource(R.string.apps_selected),
                                             )
                                         }
                                     } else {
@@ -306,9 +322,17 @@ fun AppsScreen(
                 if (unusedAppsCount > 0) {
                     SelectableChip(
                         label = if (showUnusedApps) {
-                            "Hide unused apps ($unusedAppsCount)"
+                            pluralStringResource(
+                                R.plurals.apps_hide_unused,
+                                unusedAppsCount,
+                                unusedAppsCount,
+                            )
                         } else {
-                            "Show unused apps ($unusedAppsCount)"
+                            pluralStringResource(
+                                R.plurals.apps_show_unused,
+                                unusedAppsCount,
+                                unusedAppsCount,
+                            )
                         },
                         selected = showUnusedApps,
                         onClick = { showUnusedApps = !showUnusedApps },
@@ -356,8 +380,8 @@ fun AppsScreen(
 
             uiState.error != null && uiState.installedApps.isEmpty() -> item {
                 PromptMessage(
-                    message = uiState.error ?: "Couldn't load apps.",
-                    actionLabel = "Retry",
+                    message = uiState.error ?: stringResource(R.string.apps_couldnt_load),
+                    actionLabel = stringResource(R.string.action_retry),
                     onAction = { usageViewModel.refresh() },
                     isError = true,
                 )
@@ -372,14 +396,20 @@ fun AppsScreen(
                 ) {
                     Text(
                         text = when {
-                            hiddenUnused && !hasFilters -> "No usage yet today."
-                            searchQuery.isNotBlank() && selectedCategory != "All" ->
-                                "No apps match \"$searchQuery\" in $selectedCategory."
+                            hiddenUnused && !hasFilters -> stringResource(R.string.apps_no_usage_today)
+                            searchQuery.isNotBlank() && selectedCategory != "All" -> stringResource(
+                                R.string.apps_no_match_query_category,
+                                searchQuery,
+                                categoryDisplayName(selectedCategory),
+                            )
                             searchQuery.isNotBlank() ->
-                                "No apps match \"$searchQuery\"."
+                                stringResource(R.string.apps_no_match_query, searchQuery)
                             selectedCategory != "All" ->
-                                "No apps in $selectedCategory."
-                            else -> "No apps found."
+                                stringResource(
+                                    R.string.apps_none_in_category,
+                                    categoryDisplayName(selectedCategory),
+                                )
+                            else -> stringResource(R.string.apps_none_found)
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
@@ -391,12 +421,18 @@ fun AppsScreen(
                                 selectedCategory = "All"
                             },
                         ) {
-                            Text("Clear filters")
+                            Text(stringResource(R.string.apps_clear_filters))
                         }
                     }
                     if (hiddenUnused) {
                         TextButton(onClick = { showUnusedApps = true }) {
-                            Text("Show unused apps ($unusedAppsCount)")
+                            Text(
+                                pluralStringResource(
+                                    R.plurals.apps_show_unused,
+                                    unusedAppsCount,
+                                    unusedAppsCount,
+                                )
+                            )
                         }
                     }
                 }
@@ -432,9 +468,24 @@ private fun UsageSummaryCard(
     yesterdayUsageMillis: Long?,
     appsUsed: Int
 ) {
-    val formattedUsage = formatDuration(totalUsageMillis, alwaysShowHours = true)
+    val formattedUsage = durationText(totalUsageMillis, alwaysShowHours = true)
     val comparison = remember(totalUsageMillis, yesterdayUsageMillis) {
         usageComparison(totalUsageMillis, yesterdayUsageMillis)
+    }
+    val comparisonLabel = when (comparison.direction) {
+        UsageChangeDirection.Up -> stringResource(
+            R.string.apps_percent_up,
+            comparison.percent ?: 0,
+        )
+        UsageChangeDirection.Down -> stringResource(
+            R.string.apps_percent_down,
+            -(comparison.percent ?: 0),
+        )
+        UsageChangeDirection.None -> if (comparison.percent == null) {
+            "—"
+        } else {
+            stringResource(R.string.apps_no_change)
+        }
     }
     Row(
         modifier = Modifier
@@ -447,7 +498,7 @@ private fun UsageSummaryCard(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                text = "TOTAL USAGE TODAY",
+                text = stringResource(R.string.apps_total_usage_today),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
@@ -461,7 +512,7 @@ private fun UsageSummaryCard(
             )
 
             Text(
-                text = if (appsUsed == 1) "1 app used" else "$appsUsed apps used",
+                text = pluralStringResource(R.plurals.apps_used, appsUsed, appsUsed),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -472,7 +523,7 @@ private fun UsageSummaryCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = comparison.label,
+                text = comparisonLabel,
                 color = when (comparison.direction) {
                     UsageChangeDirection.None -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.primary
@@ -482,7 +533,7 @@ private fun UsageSummaryCard(
             )
 
             Text(
-                text = "vs yesterday",
+                text = stringResource(R.string.apps_vs_yesterday),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -497,7 +548,7 @@ private enum class UsageChangeDirection {
 }
 
 private data class UsageComparison(
-    val label: String,
+    val percent: Int?,
     val direction: UsageChangeDirection
 )
 
@@ -506,7 +557,7 @@ private fun usageComparison(
     yesterdayUsageMillis: Long?
 ): UsageComparison {
     if (yesterdayUsageMillis == null || yesterdayUsageMillis == 0L) {
-        return UsageComparison("—", UsageChangeDirection.None)
+        return UsageComparison(null, UsageChangeDirection.None)
     }
 
     val percentage = (
@@ -515,15 +566,9 @@ private fun usageComparison(
         ).toInt()
 
     return when {
-        percentage > 0 -> UsageComparison(
-            label = "↑ $percentage%",
-            direction = UsageChangeDirection.Up
-        )
-        percentage < 0 -> UsageComparison(
-            label = "↓ ${-percentage}%",
-            direction = UsageChangeDirection.Down
-        )
-        else -> UsageComparison("No change", UsageChangeDirection.None)
+        percentage > 0 -> UsageComparison(percentage, UsageChangeDirection.Up)
+        percentage < 0 -> UsageComparison(percentage, UsageChangeDirection.Down)
+        else -> UsageComparison(0, UsageChangeDirection.None)
     }
 }
 @Composable
@@ -534,8 +579,9 @@ private fun CategoryUsageSummary(
     percentageOfTotal: Int,
     modifier: Modifier = Modifier
 ) {
-    val formattedDuration = formatDuration(totalUsageMillis, alwaysShowHours = true)
-    val appCountText = if (appCount == 1) "1 app" else "$appCount apps"
+    val formattedDuration = durationText(totalUsageMillis, alwaysShowHours = true)
+    val appCountText = pluralStringResource(R.plurals.apps_count, appCount, appCount)
+    val categoryName = categoryDisplayName(category)
 
     Column(
         modifier = modifier
@@ -544,7 +590,10 @@ private fun CategoryUsageSummary(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
-            text = "TOTAL FOR ${category.uppercase()}",
+            text = stringResource(
+                R.string.apps_category_total_heading,
+                categoryName.uppercase(),
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
@@ -560,7 +609,11 @@ private fun CategoryUsageSummary(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "· $appCountText · $percentageOfTotal% of today",
+                text = stringResource(
+                    R.string.apps_category_meta,
+                    appCountText,
+                    percentageOfTotal,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(bottom = 2.dp)

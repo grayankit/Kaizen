@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
@@ -150,7 +152,7 @@ fun HistoryContent(
                 .padding(tabScreenPadding()),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            ScreenHeader(title = "History")
+            ScreenHeader(title = stringResource(R.string.history_title))
             if (!hasUsageAccess) {
                 UsageAccessPrompt(onGrantAccess = onGrantAccess)
             } else {
@@ -167,7 +169,6 @@ fun HistoryContent(
                             recordedEmpty = period.recordedDays.isEmpty(),
                             loading = historyState.isLoading && historyState.days.isEmpty(),
                             error = historyState.error,
-                            loadingCaption = "Fetching usage",
                         )
                     },
                 )

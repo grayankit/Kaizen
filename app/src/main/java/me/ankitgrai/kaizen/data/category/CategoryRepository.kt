@@ -3,6 +3,8 @@ package me.ankitgrai.kaizen.data.category
 import android.content.Context
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.data.LocalizedException
 import me.ankitgrai.kaizen.data.local.AppCategoryOverrideEntity
 import me.ankitgrai.kaizen.data.local.CategoryDao
 import me.ankitgrai.kaizen.data.local.CustomCategoryEntity
@@ -46,23 +48,27 @@ class CategoryRepository(
     suspend fun addCategory(name: String): Result<Unit> {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) {
-            return Result.failure(IllegalArgumentException("Category name cannot be empty"))
+            return Result.failure(LocalizedException(R.string.category_error_empty))
         }
         if (trimmed.length > MAX_CATEGORY_NAME_LENGTH) {
             return Result.failure(
-                IllegalArgumentException("Use $MAX_CATEGORY_NAME_LENGTH characters or fewer")
+                LocalizedException(R.string.category_error_too_long, MAX_CATEGORY_NAME_LENGTH)
             )
         }
         if (trimmed.equals(AppCategory.All.label, ignoreCase = true)) {
-            return Result.failure(IllegalArgumentException("'All' is a reserved category name"))
+            return Result.failure(LocalizedException(R.string.category_error_reserved))
         }
         val isDefault = AppCategory.defaultCategories.any { it.equals(trimmed, ignoreCase = true) }
         if (isDefault) {
-            return Result.failure(IllegalArgumentException("'$trimmed' already exists as a default category"))
+            return Result.failure(
+                LocalizedException(R.string.category_error_default, trimmed)
+            )
         }
         val existingCustom = categoryDao.getCustomCategories()
         if (existingCustom.any { it.name.equals(trimmed, ignoreCase = true) }) {
-            return Result.failure(IllegalArgumentException("Category '$trimmed' already exists"))
+            return Result.failure(
+                LocalizedException(R.string.category_error_exists, trimmed)
+            )
         }
         categoryDao.insertCategory(CustomCategoryEntity(name = trimmed))
         return Result.success(Unit)

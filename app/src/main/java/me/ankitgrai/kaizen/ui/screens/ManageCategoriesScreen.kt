@@ -1,5 +1,11 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import me.ankitgrai.kaizen.ui.categoryDisplayName
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.data.localizedMessage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -87,6 +93,7 @@ fun ManageCategoriesScreen(
     usageViewModel: UsageViewModel = viewModel(),
 ) {
     val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -98,7 +105,10 @@ fun ManageCategoriesScreen(
     ) {
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
-            val result = snackbarHostState.showSnackbar(message = message, actionLabel = "Undo")
+            val result = snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = context.getString(R.string.action_undo),
+            )
             if (result == SnackbarResult.ActionPerformed) {
                 if (hadOverride) {
                     usageViewModel.setAppCategory(packageName, previousCategory)
@@ -181,7 +191,10 @@ fun ManageCategoriesScreen(
                             pendingCategoryAssignment?.let { pending ->
                                 usageViewModel.setAppCategory(pending.packageName, name)
                                 showCategoryChange(
-                                    message = "Moved to $name",
+                                    message = context.getString(
+                                        R.string.snackbar_moved_to,
+                                        context.categoryDisplayName(name),
+                                    ),
                                     packageName = pending.packageName,
                                     previousCategory = pending.previousCategory,
                                     hadOverride = pending.hadOverride,
@@ -192,7 +205,10 @@ fun ManageCategoriesScreen(
                             createCategoryError = null
                         },
                         onFailure = { error ->
-                            createCategoryError = error.message ?: "Failed to create category"
+                            createCategoryError = error.localizedMessage(
+                                context,
+                                R.string.error_create_category,
+                            )
                         }
                     )
                 }
@@ -205,13 +221,17 @@ fun ManageCategoriesScreen(
         val appCount = categoryAppCounts[targetName] ?: 0
         AlertDialog(
             onDismissRequest = { categoryToDelete = null },
-            title = { Text("Delete '$targetName'?") },
+            title = { Text(stringResource(R.string.manage_categories_delete_title, targetName)) },
             text = {
                 Text(
                     if (appCount > 0) {
-                        "$appCount apps will move to their default category."
+                        pluralStringResource(
+                            R.plurals.manage_categories_delete_moves,
+                            appCount,
+                            appCount,
+                        )
                     } else {
-                        "This removes the category."
+                        stringResource(R.string.manage_categories_delete_removes)
                     }
                 )
             },
@@ -225,12 +245,12 @@ fun ManageCategoriesScreen(
                         categoryToDelete = null
                     }
                 ) {
-                    Text("Delete", color = scheme.error)
+                    Text(stringResource(R.string.action_delete), color = scheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { categoryToDelete = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -253,7 +273,10 @@ fun ManageCategoriesScreen(
                 usageViewModel.setAppCategory(pkgName, cat)
                 selectedAppForCategoryPicker = null
                 showCategoryChange(
-                    message = "Moved to $cat",
+                    message = context.getString(
+                        R.string.snackbar_moved_to,
+                        context.categoryDisplayName(cat),
+                    ),
                     packageName = pkgName,
                     previousCategory = currentCategory,
                     hadOverride = hasOverride,
@@ -263,7 +286,7 @@ fun ManageCategoriesScreen(
                 usageViewModel.resetAppCategory(pkgName)
                 selectedAppForCategoryPicker = null
                 showCategoryChange(
-                    message = "Category reset",
+                    message = context.getString(R.string.snackbar_category_reset),
                     packageName = pkgName,
                     previousCategory = currentCategory,
                     hadOverride = hasOverride,
@@ -290,7 +313,7 @@ fun ManageCategoriesScreen(
                 .background(scheme.background),
         ) {
             BackTopBar(
-                title = "Manage categories",
+                title = stringResource(R.string.manage_categories_title),
                 onBack = onBack,
                 useDefaultColors = true,
             )
@@ -315,7 +338,7 @@ fun ManageCategoriesScreen(
             .background(scheme.background)
     ) {
         BackTopBar(
-            title = "Manage categories",
+            title = stringResource(R.string.manage_categories_title),
             onBack = onBack,
             useDefaultColors = true,
         )
@@ -336,7 +359,7 @@ fun ManageCategoriesScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "Categories",
+                            text = stringResource(R.string.manage_categories_categories),
                             modifier = Modifier.semantics { heading() },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
@@ -357,7 +380,7 @@ fun ManageCategoriesScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "New category",
+                                text = stringResource(R.string.manage_categories_new),
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -372,7 +395,11 @@ fun ManageCategoriesScreen(
                     ) {
                         val allCount = uiState.installedApps.size
                         CategoryFilterPill(
-                            label = "All ($allCount)",
+                            label = stringResource(
+                                R.string.manage_categories_category_count,
+                                stringResource(R.string.category_all),
+                                allCount,
+                            ),
                             isSelected = selectedFilterCategory == "All",
                             onClick = { selectedFilterCategory = "All" }
                         )
@@ -383,7 +410,11 @@ fun ManageCategoriesScreen(
                             val isSelected = selectedFilterCategory == categoryName
 
                             CategoryFilterPill(
-                                label = "$categoryName ($count)",
+                                label = stringResource(
+                                    R.string.manage_categories_category_count,
+                                    categoryDisplayName(categoryName),
+                                    count,
+                                ),
                                 isSelected = isSelected,
                                 isCustom = isCustom,
                                 onClick = { selectedFilterCategory = categoryName },
@@ -410,7 +441,11 @@ fun ManageCategoriesScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "${filteredApps.size} apps found",
+                            text = pluralStringResource(
+                                R.plurals.manage_categories_found,
+                                filteredApps.size,
+                                filteredApps.size,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
                         )
@@ -420,7 +455,7 @@ fun ManageCategoriesScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
             SelectableChip(
-                label = "Edited only",
+                label = stringResource(R.string.manage_categories_edited_only),
                 selected = showOnlyCustomOverrides,
                 onClick = { showOnlyCustomOverrides = !showOnlyCustomOverrides },
                 selectedContainer = scheme.primaryContainer,
@@ -447,7 +482,7 @@ fun ManageCategoriesScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No apps match.",
+                            text = stringResource(R.string.manage_categories_no_match),
                             style = MaterialTheme.typography.bodyMedium,
                             color = scheme.onSurfaceVariant,
                         )
@@ -472,7 +507,7 @@ fun ManageCategoriesScreen(
                             val previousCategory = app.category
                             usageViewModel.resetAppCategory(app.packageName)
                             showCategoryChange(
-                                message = "Category reset",
+                                message = context.getString(R.string.snackbar_category_reset),
                                 packageName = app.packageName,
                                 previousCategory = previousCategory,
                                 hadOverride = hasOverride,
@@ -495,6 +530,7 @@ private fun CategoryFilterPill(
     onDelete: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val deleteDescription = stringResource(R.string.manage_categories_delete_desc, label)
     val containerColor = if (isSelected) scheme.primaryContainer else scheme.surfaceContainerHigh
     val contentColor = if (isSelected) scheme.primary else scheme.onSurfaceVariant
 
@@ -537,7 +573,7 @@ private fun CategoryFilterPill(
                     .roundedClickable(CircleShape, onClick = onDelete)
                     .semantics {
                         role = Role.Button
-                        contentDescription = "Delete $label"
+                        contentDescription = deleteDescription
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -628,7 +664,7 @@ private fun AppCategoryManagementRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = category,
+                    text = categoryDisplayName(category),
                     modifier = Modifier.widthIn(max = 108.dp),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -638,7 +674,7 @@ private fun AppCategoryManagementRow(
                 )
                 Icon(
                     imageVector = Icons.Outlined.ArrowDropDown,
-                    contentDescription = "Change Category",
+                    contentDescription = stringResource(R.string.manage_categories_change_desc),
                     tint = if (hasCustomOverride) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
@@ -652,7 +688,10 @@ private fun AppCategoryManagementRow(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Reset to $defaultCategory",
+                        contentDescription = stringResource(
+                            R.string.manage_categories_reset_desc,
+                            categoryDisplayName(defaultCategory),
+                        ),
                         tint = scheme.outline,
                         modifier = Modifier.size(16.dp)
                     )

@@ -1,5 +1,8 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.ui.durationText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -60,7 +63,6 @@ import java.time.format.TextStyle
 import java.util.Locale
 import me.ankitgrai.kaizen.data.usage.DailyDeviceUsage
 import me.ankitgrai.kaizen.domain.canPageToMonth
-import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.domain.formatMonthYear
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.heatmapLevel
@@ -137,6 +139,7 @@ internal fun HistoryHeatmapCard(
     } ?: 0L
 
     val scheme = MaterialTheme.colorScheme
+    val loadingDescription = stringResource(R.string.history_loading_heatmap)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -151,7 +154,7 @@ internal fun HistoryHeatmapCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Calendar",
+                text = stringResource(R.string.history_calendar),
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() },
@@ -164,7 +167,7 @@ internal fun HistoryHeatmapCard(
             if (!isLoading && error == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SelectableChip(
-                        label = "12 weeks",
+                        label = stringResource(R.string.history_12_weeks),
                         selected = !showMonth,
                         onClick = { showMonth = false },
                         role = Role.Tab,
@@ -177,7 +180,7 @@ internal fun HistoryHeatmapCard(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                     )
                     SelectableChip(
-                        label = "Month",
+                        label = stringResource(R.string.history_month),
                         selected = showMonth,
                         onClick = { showMonth = true },
                         role = Role.Tab,
@@ -196,7 +199,7 @@ internal fun HistoryHeatmapCard(
         when {
             isLoading -> CenteredProgress(
                 modifier = Modifier.semantics {
-                    contentDescription = "Loading calendar heatmap"
+                    contentDescription = loadingDescription
                 },
                 height = 160.dp,
             )
@@ -213,7 +216,7 @@ internal fun HistoryHeatmapCard(
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                 ) {
-                    Text("Retry")
+                    Text(stringResource(R.string.action_retry))
                 }
             }
             else -> {
@@ -251,7 +254,7 @@ internal fun HistoryHeatmapCard(
                     HeatmapLegend()
                     if (showMonth) {
                         Text(
-                            text = "Tap a day",
+                            text = stringResource(R.string.history_tap_a_day),
                             color = scheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -262,7 +265,7 @@ internal fun HistoryHeatmapCard(
                             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                         ) {
                             Text(
-                                text = "Pick a day",
+                                text = stringResource(R.string.history_pick_a_day),
                                 style = MaterialTheme.typography.labelLarge,
                             )
                         }
@@ -288,7 +291,7 @@ private fun MonthNavigation(
     ) {
         HeatmapNavButton(
             icon = Icons.AutoMirrored.Outlined.ArrowLeft,
-            description = "Previous month",
+            description = stringResource(R.string.period_previous_month),
             enabled = canGoPrevious,
             onClick = onPrevious,
         )
@@ -304,7 +307,7 @@ private fun MonthNavigation(
         )
         HeatmapNavButton(
             icon = Icons.AutoMirrored.Outlined.ArrowRight,
-            description = "Next month",
+            description = stringResource(R.string.period_next_month),
             enabled = canGoNext,
             onClick = onNext,
         )
@@ -400,6 +403,7 @@ private fun WeekHeatmapCell(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val description = heatmapDescription(day, locale)
     val shape = RoundedCornerShape(4.dp)
     val level = day.level
     val emptyBorder = heatmapEmptyBorderColor(scheme)
@@ -431,7 +435,7 @@ private fun WeekHeatmapCell(
                 },
             )
             .semantics(mergeDescendants = true) {
-                contentDescription = heatmapDescription(day, locale)
+                contentDescription = description
                 this.selected = selected
                 collectionItemInfo = CollectionItemInfo(
                     rowIndex = rowIndex,
@@ -539,6 +543,7 @@ private fun MonthHeatmapCell(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val description = heatmapDescription(day, locale)
     val shape = RoundedCornerShape(8.dp)
     val level = day.level
     val future = day.future
@@ -575,7 +580,7 @@ private fun MonthHeatmapCell(
             },
         )
         .semantics(mergeDescendants = true) {
-            contentDescription = heatmapDescription(day, locale)
+            contentDescription = description
             if (clickable) role = Role.Button
             this.selected = selected
             collectionItemInfo = CollectionItemInfo(
@@ -623,13 +628,13 @@ private fun HeatmapLegend() {
                 .border(1.dp, heatmapEmptyBorderColor(scheme), emptyShape),
         )
         Text(
-            text = "No data",
+            text = stringResource(R.string.history_no_data),
             color = scheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            text = "Less",
+            text = stringResource(R.string.history_less),
             color = scheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -642,7 +647,7 @@ private fun HeatmapLegend() {
             )
         }
         Text(
-            text = "More",
+            text = stringResource(R.string.history_more),
             color = scheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -680,11 +685,16 @@ private fun heatmapDay(
     )
 }
 
+@Composable
 private fun heatmapDescription(day: HeatmapDay, locale: Locale): String {
     val date = day.date.formatWeekdayDate(locale)
     return when {
-        day.future -> "$date: Future day"
-        day.recorded -> "$date: ${formatDuration(day.usageMillis)}"
-        else -> "$date: No usage data"
+        day.future -> stringResource(R.string.history_heatmap_day_future, date)
+        day.recorded -> stringResource(
+            R.string.history_heatmap_day_usage,
+            date,
+            durationText(day.usageMillis),
+        )
+        else -> stringResource(R.string.history_heatmap_day_no_data, date)
     }
 }

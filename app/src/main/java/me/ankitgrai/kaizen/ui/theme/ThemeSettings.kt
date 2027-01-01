@@ -1,17 +1,22 @@
 package me.ankitgrai.kaizen.ui.theme
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.core.content.edit
+import me.ankitgrai.kaizen.R
 import me.ankitgrai.kaizen.widget.WidgetUpdater
 
-enum class ThemeMode(val storageKey: String, val label: String) {
-    System("system", "System"),
-    Light("light", "Light"),
-    Dark("dark", "Dark");
+enum class ThemeMode(
+    val storageKey: String,
+    @StringRes val labelRes: Int,
+) {
+    System("system", R.string.theme_mode_system),
+    Light("light", R.string.theme_mode_light),
+    Dark("dark", R.string.theme_mode_dark);
 
     companion object {
         fun fromKey(key: String) = entries.firstOrNull { it.storageKey == key } ?: System

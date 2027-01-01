@@ -1,5 +1,8 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.ui.durationText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +28,6 @@ import java.util.Locale
 import me.ankitgrai.kaizen.data.usage.DailyDeviceUsage
 import me.ankitgrai.kaizen.data.usage.HourlyDeviceUsage
 import me.ankitgrai.kaizen.domain.UsagePeriod
-import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.domain.formatShortDayMonth
 import me.ankitgrai.kaizen.domain.formatWeekdayDate
 import me.ankitgrai.kaizen.domain.formatWeekdayShort
@@ -92,11 +94,14 @@ internal fun HistoryChartCard(
     }
 }
 
-private fun chartHeading(period: UsagePeriod): String = when (period) {
-    UsagePeriod.DAY -> "Usage by hour"
-    UsagePeriod.WEEK -> "Daily screen time"
-    UsagePeriod.MONTH -> "Usage by day"
-}
+@Composable
+private fun chartHeading(period: UsagePeriod): String = stringResource(
+    when (period) {
+        UsagePeriod.DAY -> R.string.usage_by_hour
+        UsagePeriod.WEEK -> R.string.daily_screen_time
+        UsagePeriod.MONTH -> R.string.usage_by_day
+    },
+)
 
 @Composable
 private fun HistoryChartBody(
@@ -163,7 +168,7 @@ private fun HistoryError(message: String, onRetry: () -> Unit) {
             modifier = Modifier.heightIn(min = 48.dp),
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
         ) {
-            Text("Retry")
+            Text(stringResource(R.string.action_retry))
         }
     }
 }
@@ -200,7 +205,7 @@ private fun DayHistoryBody(
     }
     if (!hoursAvailable) {
         Text(
-            text = "Hourly data unavailable.",
+            text = stringResource(R.string.hourly_data_unavailable),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         return
@@ -244,9 +249,9 @@ private fun PeriodHistoryBody(
     if (chartDays.none { it.recorded && it.totalUsageMillis > 0L }) {
         Text(
             text = if (chartDays.none { it.recorded }) {
-                "No usage recorded."
+                stringResource(R.string.no_usage_recorded)
             } else {
-                "No screen time recorded."
+                stringResource(R.string.no_screen_time_recorded)
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -269,14 +274,16 @@ private fun PeriodHistoryBody(
     )
 }
 
+@Composable
 private fun dayDetailSubtitle(day: DailyDeviceUsage, today: LocalDate): String = when {
-    !day.recorded -> "No data saved"
-    day.date == today -> "Today's screen time"
-    else -> "Screen time"
+    !day.recorded -> stringResource(R.string.no_data_saved)
+    day.date == today -> stringResource(R.string.today_screen_time)
+    else -> stringResource(R.string.screen_time_label)
 }
 
+@Composable
 private fun dayDetailValue(day: DailyDeviceUsage): String {
-    return if (day.recorded) formatDuration(day.totalUsageMillis) else "—"
+    return if (day.recorded) durationText(day.totalUsageMillis) else "—"
 }
 
 @Composable
@@ -307,9 +314,15 @@ private fun HistoryUsageChart(
                 value = day.totalUsageMillis.toFloat(),
                 available = day.recorded && !future,
                 clickable = !future,
-                contentDescription = "${day.date.formatWeekdayDate(locale)}, ${
-                    if (day.recorded) formatDuration(day.totalUsageMillis) else "No usage data"
-                }",
+                contentDescription = stringResource(
+                    R.string.chart_point_description,
+                    day.date.formatWeekdayDate(locale),
+                    if (day.recorded) {
+                        durationText(day.totalUsageMillis)
+                    } else {
+                        stringResource(R.string.no_usage_data)
+                    },
+                ),
             )
         },
         selectedId = selectedDate?.toString(),

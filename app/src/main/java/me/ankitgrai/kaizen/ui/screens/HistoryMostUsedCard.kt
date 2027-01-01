@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,7 +53,7 @@ internal fun HistoryMostUsedCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Most used apps",
+            text = stringResource(R.string.history_most_used_apps),
             modifier = Modifier.semantics { heading() },
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
@@ -73,13 +75,13 @@ internal fun HistoryMostUsedCard(
                 modifier = Modifier.heightIn(min = 48.dp),
                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
             ) {
-                Text("Retry")
+                Text(stringResource(R.string.action_retry))
             }
         } else {
             MostUsedApps(
                 apps = periodAppsState.apps,
                 isLoading = !ready || periodAppsState.isLoading,
-                emptyText = "No usage recorded.",
+                emptyText = stringResource(R.string.no_usage_recorded),
                 onAppClick = { app ->
                     if (app.packageName.isNotBlank()) onAppClick(app.packageName)
                 },
@@ -89,13 +91,17 @@ internal fun HistoryMostUsedCard(
     }
 }
 
+@Composable
 private fun mostUsedSubtitle(
     period: UsagePeriod,
     periodDate: LocalDate,
     periodLabel: String,
     locale: Locale,
 ): String = when (period) {
-    UsagePeriod.DAY -> "Time used on ${periodDate.formatShortDayMonth(locale)}"
-    UsagePeriod.WEEK -> "Time used from $periodLabel"
-    UsagePeriod.MONTH -> "Time used in $periodLabel"
+    UsagePeriod.DAY -> stringResource(
+        R.string.history_time_used_on,
+        periodDate.formatShortDayMonth(locale),
+    )
+    UsagePeriod.WEEK -> stringResource(R.string.history_time_used_from, periodLabel)
+    UsagePeriod.MONTH -> stringResource(R.string.history_time_used_in, periodLabel)
 }

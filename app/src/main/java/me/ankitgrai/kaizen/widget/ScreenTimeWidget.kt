@@ -39,9 +39,9 @@ import kotlinx.coroutines.withContext
 import me.ankitgrai.kaizen.AppGraph
 import me.ankitgrai.kaizen.MainActivity
 import me.ankitgrai.kaizen.R
-import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
-import me.ankitgrai.kaizen.settings.formatScreenTimeTarget
+import me.ankitgrai.kaizen.ui.durationText
+import me.ankitgrai.kaizen.ui.screenTimeTargetText
 import me.ankitgrai.kaizen.ui.theme.ThemeSettingsStore
 
 class ScreenTimeWidget : GlanceAppWidget() {
@@ -56,6 +56,11 @@ class ScreenTimeWidget : GlanceAppWidget() {
         }
         val grantAccess = context.getString(R.string.widget_grant_access)
         val openAppLabel = context.getString(R.string.widget_open_app)
+        val usageLabel = context.durationText(snapshot.totalMillis)
+        val targetLabel = context.getString(
+            R.string.widget_of_target,
+            context.screenTimeTargetText((snapshot.targetMillis / 60_000L).toInt()),
+        )
         provideContent {
             val selection = ThemeSettingsStore.read(context)
             val theme = remember(selection, context.resources.configuration.uiMode) {
@@ -73,6 +78,8 @@ class ScreenTimeWidget : GlanceAppWidget() {
                 ring = ring,
                 grantAccess = grantAccess,
                 openAppLabel = openAppLabel,
+                usageLabel = usageLabel,
+                targetLabel = targetLabel,
                 openApp = openApp,
                 theme = theme,
             )
@@ -112,6 +119,8 @@ private fun ScreenTimeWidgetContent(
     ring: Bitmap?,
     grantAccess: String,
     openAppLabel: String,
+    usageLabel: String,
+    targetLabel: String,
     openApp: Intent,
     theme: WidgetTheme,
 ) {
@@ -157,6 +166,8 @@ private fun ScreenTimeWidgetContent(
                         snapshot = snapshot,
                         grantAccess = grantAccess,
                         openAppLabel = openAppLabel,
+                        usageLabel = usageLabel,
+                        targetLabel = targetLabel,
                         theme = theme,
                         titleSize = titleSize,
                         labelSize = labelSize,
@@ -185,6 +196,8 @@ private fun ScreenTimeWidgetContent(
                     snapshot = snapshot,
                     grantAccess = grantAccess,
                     openAppLabel = openAppLabel,
+                    usageLabel = usageLabel,
+                    targetLabel = targetLabel,
                     theme = theme,
                     titleSize = titleSize,
                     labelSize = labelSize,
@@ -199,6 +212,8 @@ private fun ScreenTimeWidgetText(
     snapshot: WidgetSnapshot,
     grantAccess: String,
     openAppLabel: String,
+    usageLabel: String,
+    targetLabel: String,
     theme: WidgetTheme,
     titleSize: androidx.compose.ui.unit.TextUnit,
     labelSize: androidx.compose.ui.unit.TextUnit,
@@ -223,11 +238,11 @@ private fun ScreenTimeWidgetText(
         )
     } else {
         Text(
-            text = formatDuration(snapshot.totalMillis),
+            text = usageLabel,
             style = widgetTitleStyle(fontSize = titleSize, color = theme.content),
         )
         Text(
-            text = "of ${formatScreenTimeTarget((snapshot.targetMillis / 60_000L).toInt())}",
+            text = targetLabel,
             style = widgetLabelStyle(color = theme.muted, fontSize = labelSize),
         )
     }

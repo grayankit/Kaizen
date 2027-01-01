@@ -1,19 +1,21 @@
 package me.ankitgrai.kaizen.settings
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import me.ankitgrai.kaizen.R
 
 enum class GraphStyle(
     val storageKey: String,
-    val label: String,
-    val description: String,
+    @StringRes val labelRes: Int,
+    @StringRes val descriptionRes: Int,
 ) {
-    Line("line", "Line", "Show usage as connected lines"),
-    Bar("bar", "Bar", "Show usage as separate bars");
+    Line("line", R.string.graph_style_line, R.string.graph_style_line_desc),
+    Bar("bar", R.string.graph_style_bar, R.string.graph_style_bar_desc);
 
     companion object {
         fun fromKey(key: String?): GraphStyle =

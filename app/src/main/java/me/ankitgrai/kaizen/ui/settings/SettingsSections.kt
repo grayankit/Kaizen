@@ -1,5 +1,9 @@
 package me.ankitgrai.kaizen.ui.settings
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.ui.durationText
+import me.ankitgrai.kaizen.ui.screenTimeTargetText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -33,9 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
-import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.settings.ScreenTimeSettings
-import me.ankitgrai.kaizen.settings.formatScreenTimeTarget
 import me.ankitgrai.kaizen.settings.snapTargetMinutes
 import me.ankitgrai.kaizen.ui.components.roundedClickable
 import me.ankitgrai.kaizen.ui.design.SelectableChip
@@ -51,9 +53,9 @@ internal fun ScreenTimeTargetRow(
     onClick: () -> Unit,
 ) {
     SettingsActionRow(
-        title = "Daily target",
-        subtitle = "Today's goal",
-        action = formatScreenTimeTarget(minutes),
+        title = stringResource(R.string.settings_daily_target),
+        subtitle = stringResource(R.string.settings_todays_goal),
+        action = screenTimeTargetText(minutes),
         onClick = onClick,
     )
 }
@@ -68,6 +70,8 @@ internal fun WidgetOpacityRow(
     reelsToday: Int = 0,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val percentText = stringResource(R.string.percent_value, percent)
+    val opacitySliderDescription = stringResource(R.string.settings_widget_opacity_slider_desc)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -84,18 +88,18 @@ internal fun WidgetOpacityRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = "Background opacity",
+                    text = stringResource(R.string.settings_widget_background_opacity),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Wallpaper shows through. Text stays solid.",
+                    text = stringResource(R.string.settings_widget_background_opacity_desc),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                 )
             }
             Text(
-                text = "$percent%",
+                text = percentText,
                 modifier = Modifier.padding(start = 12.dp),
                 color = scheme.primary,
                 fontWeight = FontWeight.SemiBold,
@@ -113,11 +117,11 @@ internal fun WidgetOpacityRow(
             valueRange = WidgetSettings.MIN_OPACITY_PERCENT.toFloat()..
                 WidgetSettings.MAX_OPACITY_PERCENT.toFloat(),
             modifier = Modifier.semantics {
-                contentDescription = "Widget background opacity"
+                contentDescription = opacitySliderDescription
             },
         )
         Text(
-            text = "Widget preview",
+            text = stringResource(R.string.settings_widget_preview),
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant,
         )
@@ -167,8 +171,11 @@ private fun WidgetOpacityPreview(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             WidgetPreviewTile(
-                value = formatDuration(todayUsageMillis),
-                label = "of ${formatScreenTimeTarget(targetMinutes)}",
+                value = durationText(todayUsageMillis),
+                label = stringResource(
+                    R.string.widget_of_target,
+                    screenTimeTargetText(targetMinutes),
+                ),
                 percent = percent,
                 background = background,
                 content = content,
@@ -177,7 +184,11 @@ private fun WidgetOpacityPreview(
             )
             WidgetPreviewTile(
                 value = reelsToday.toString(),
-                label = if (countingEnabled) "Reels today" else "Counting is off",
+                label = if (countingEnabled) {
+                    stringResource(R.string.reels_today)
+                } else {
+                    stringResource(R.string.counting_off)
+                },
                 percent = percent,
                 background = background,
                 content = content,
@@ -230,7 +241,7 @@ internal fun ThemeModeRow(
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ThemeMode.entries.forEach { mode ->
             SelectableChip(
-                label = mode.label,
+                label = stringResource(mode.labelRes),
                 selected = selected == mode,
                 onClick = { onSelect(mode) },
                 selectedContainer = scheme.primary,
@@ -282,14 +293,15 @@ internal fun ScreenTimeTargetDialog(
     onConfirm: (Int) -> Unit,
 ) {
     var minutes by remember(initialMinutes) { mutableIntStateOf(initialMinutes) }
+    val sliderDescription = stringResource(R.string.settings_daily_target)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Daily target") },
+        title = { Text(stringResource(R.string.settings_daily_target)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = formatScreenTimeTarget(minutes),
+                    text = screenTimeTargetText(minutes),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -299,13 +311,15 @@ internal fun ScreenTimeTargetDialog(
                     valueRange = ScreenTimeSettings.MIN_TARGET_MINUTES.toFloat()..
                         ScreenTimeSettings.MAX_TARGET_MINUTES.toFloat(),
                     modifier = Modifier.semantics {
-                        contentDescription = "Daily target"
+                        contentDescription = sliderDescription
                     },
                 )
                 Text(
-                    text = "${formatScreenTimeTarget(ScreenTimeSettings.MIN_TARGET_MINUTES)} to ${
-                        formatScreenTimeTarget(ScreenTimeSettings.MAX_TARGET_MINUTES)
-                    }",
+                    text = stringResource(
+                        R.string.settings_target_range,
+                        screenTimeTargetText(ScreenTimeSettings.MIN_TARGET_MINUTES),
+                        screenTimeTargetText(ScreenTimeSettings.MAX_TARGET_MINUTES),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -313,12 +327,12 @@ internal fun ScreenTimeTargetDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(minutes) }) {
-                Text("Save")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )

@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.ui.settings
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -103,7 +105,7 @@ internal fun ThemePickerSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Theme",
+                    text = stringResource(R.string.theme_picker_title),
                     modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -140,7 +142,7 @@ internal fun ThemePickerSheet(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(50),
                 ) {
-                    Text("Done")
+                    Text(stringResource(R.string.action_done))
                 }
             }
         }

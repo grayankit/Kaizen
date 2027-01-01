@@ -1,5 +1,8 @@
 package me.ankitgrai.kaizen.ui.components
 
+import me.ankitgrai.kaizen.ui.categoryDisplayName
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,6 +31,7 @@ fun CategoryFilter(
     categories: List<String> = APP_CATEGORIES,
     onAddCategoryClick: (() -> Unit)? = null,
 ) {
+    val addCategoryDescription = stringResource(R.string.add_category)
     FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -36,7 +40,7 @@ fun CategoryFilter(
         categories.forEach { category ->
             val selected = category == selectedCategory
             SelectableChip(
-                label = category,
+                label = categoryDisplayName(category),
                 selected = selected,
                 onClick = { onCategorySelected(category) },
                 selectedContainer = MaterialTheme.colorScheme.primaryContainer,
@@ -61,7 +65,7 @@ fun CategoryFilter(
                 unselectedFontWeight = FontWeight.Bold,
                 role = null,
                 modifier = Modifier.semantics {
-                    contentDescription = "Add category"
+                    contentDescription = addCategoryDescription
                     role = Role.Button
                 },
             )

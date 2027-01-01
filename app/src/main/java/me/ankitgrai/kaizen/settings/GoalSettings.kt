@@ -271,6 +271,4 @@ fun snapReelTargetSwipes(swipes: Float): Int {
     )
 }
 
-fun formatReelTarget(swipes: Int): String = "$swipes swipes"
-
 val LocalGoalSettings = staticCompositionLocalOf<GoalSettings?> { null }

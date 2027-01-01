@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.ui.components
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateIntAsState
@@ -73,7 +75,7 @@ fun ReelCountCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Reels today",
+                    text = stringResource(R.string.reels_today),
                     modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -92,19 +94,19 @@ fun ReelCountCard(
                     if (!enabled) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Counting is off",
+                            text = stringResource(R.string.counting_off),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Needs the accessibility service.",
+                            text = stringResource(R.string.needs_accessibility_service),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(onClick = onSetupReels) {
-                            Text("Set up counting")
+                            Text(stringResource(R.string.set_up_counting))
                         }
                     } else {
                         Spacer(modifier = Modifier.height(12.dp))
@@ -127,7 +129,7 @@ fun ReelCountCard(
                             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
                         ) {
                             TextButton(onClick = onSeeHistory) {
-                                Text("See history")
+                                Text(stringResource(R.string.see_history))
                             }
                         }
                     }

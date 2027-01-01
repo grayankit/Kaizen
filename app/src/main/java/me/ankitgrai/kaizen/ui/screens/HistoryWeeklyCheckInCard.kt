@@ -1,5 +1,8 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.ui.durationText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.ankitgrai.kaizen.domain.WeeklyCheckIn
 import me.ankitgrai.kaizen.domain.WeeklyCheckInValues
-import me.ankitgrai.kaizen.domain.formatDuration
 import me.ankitgrai.kaizen.ui.design.CenteredProgress
 import me.ankitgrai.kaizen.ui.theme.chartSurfaceColor
 import me.ankitgrai.kaizen.viewmodel.WeeklyCheckInUiState
@@ -50,7 +52,7 @@ internal fun HistoryWeeklyCheckInCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Weekly check-in",
+            text = stringResource(R.string.weekly_checkin_title),
             modifier = Modifier.semantics { heading() },
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
@@ -68,7 +70,7 @@ internal fun HistoryWeeklyCheckInCard(
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                 ) {
-                    Text("Retry")
+                    Text(stringResource(R.string.action_retry))
                 }
             }
             summary == null -> CenteredProgress(height = 80.dp)
@@ -86,26 +88,26 @@ private fun TableCheckIn(summary: WeeklyCheckIn) {
             verticalAlignment = Alignment.Bottom,
         ) {
             Spacer(modifier = Modifier.weight(1.25f))
-            WeekHeader("This week so far", Modifier.weight(1f))
-            WeekHeader("Last week", Modifier.weight(1f))
+            WeekHeader(stringResource(R.string.weekly_this_week_so_far), Modifier.weight(1f))
+            WeekHeader(stringResource(R.string.weekly_last_week), Modifier.weight(1f))
         }
         CheckInTableRow(
-            label = "Avg screen time",
+            label = stringResource(R.string.weekly_avg_screen_time),
             thisWeek = summary.thisWeek.screenTimeText(),
             lastWeek = summary.lastWeek.screenTimeText(),
         )
         CheckInTableRow(
-            label = "Avg pickups",
+            label = stringResource(R.string.weekly_avg_pickups),
             thisWeek = summary.thisWeek.pickupsText(),
             lastWeek = summary.lastWeek.pickupsText(),
         )
         CheckInTableRow(
-            label = "Reel swipes",
+            label = stringResource(R.string.weekly_reel_swipes),
             thisWeek = summary.thisWeek.reelSwipes.toString(),
             lastWeek = summary.lastWeek.reelSwipes.toString(),
         )
         CheckInTableRow(
-            label = "Most used app",
+            label = stringResource(R.string.weekly_most_used_app),
             thisWeek = summary.thisWeek.appText(),
             lastWeek = summary.lastWeek.appText(),
         )
@@ -187,22 +189,22 @@ private fun CheckInValue(
 private fun StackedCheckIn(summary: WeeklyCheckIn) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         StackedRow(
-            label = "Avg screen time",
+            label = stringResource(R.string.weekly_avg_screen_time),
             thisWeek = summary.thisWeek.screenTimeText(),
             lastWeek = summary.lastWeek.screenTimeText(),
         )
         StackedRow(
-            label = "Avg pickups",
+            label = stringResource(R.string.weekly_avg_pickups),
             thisWeek = summary.thisWeek.pickupsText(),
             lastWeek = summary.lastWeek.pickupsText(),
         )
         StackedRow(
-            label = "Reel swipes",
+            label = stringResource(R.string.weekly_reel_swipes),
             thisWeek = summary.thisWeek.reelSwipes.toString(),
             lastWeek = summary.lastWeek.reelSwipes.toString(),
         )
         StackedRow(
-            label = "Most used app",
+            label = stringResource(R.string.weekly_most_used_app),
             thisWeek = summary.thisWeek.appText(),
             lastWeek = summary.lastWeek.appText(),
         )
@@ -218,9 +220,19 @@ private fun StackedRow(label: String, thisWeek: String, lastWeek: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(modifier = Modifier.fillMaxWidth()) {
-            StackedValue("This week", thisWeek, emphasized = true, modifier = Modifier.weight(1f))
+            StackedValue(
+                stringResource(R.string.weekly_this_week),
+                thisWeek,
+                emphasized = true,
+                modifier = Modifier.weight(1f),
+            )
             Spacer(modifier = Modifier.width(12.dp))
-            StackedValue("Last week", lastWeek, emphasized = false, modifier = Modifier.weight(1f))
+            StackedValue(
+                stringResource(R.string.weekly_last_week),
+                lastWeek,
+                emphasized = false,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -258,8 +270,9 @@ private fun StackedValue(
     }
 }
 
+@Composable
 private fun WeeklyCheckInValues.screenTimeText(): String {
-    return averageScreenTimeMillis?.let { formatDuration(it) } ?: "—"
+    return averageScreenTimeMillis?.let { durationText(it) } ?: "—"
 }
 
 private fun WeeklyCheckInValues.pickupsText(): String {

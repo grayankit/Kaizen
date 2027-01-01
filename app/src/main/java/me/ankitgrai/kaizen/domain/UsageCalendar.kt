@@ -12,10 +12,6 @@ enum class UsagePeriod {
     DAY,
     WEEK,
     MONTH,
-    ;
-
-    val label: String
-        get() = name.lowercase().replaceFirstChar { it.uppercase() }
 }
 
 fun LocalDate.formatWeekdayDate(locale: Locale): String =

@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.ui.components
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +49,7 @@ fun KaizenSearchField(
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Clear search",
+                        contentDescription = stringResource(R.string.clear_search),
                         tint = scheme.onSurfaceVariant,
                     )
                 }
@@ -89,7 +91,7 @@ fun AppSearchBar(
     KaizenSearchField(
         query = query,
         onQueryChange = onQueryChange,
-        placeholder = "Search apps",
+        placeholder = stringResource(R.string.search_apps),
         modifier = modifier,
     )
 }

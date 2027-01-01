@@ -1,5 +1,10 @@
 package me.ankitgrai.kaizen.ui.components
 
+import me.ankitgrai.kaizen.ui.categoryDisplayName
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.ui.goalDurationText
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -51,7 +56,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
-import me.ankitgrai.kaizen.domain.formatGoalDuration
 import me.ankitgrai.kaizen.domain.formatPickupTime
 import me.ankitgrai.kaizen.ui.theme.CHART_MIN_NON_TEXT_CONTRAST
 import me.ankitgrai.kaizen.ui.theme.CHART_SELECTED_CONTRAST
@@ -74,8 +78,12 @@ fun PickupMetricsCard(
     val animatedUnlocks = rememberAnimatedCount(target = unlocks ?: 0)
     val animatedAverage = rememberAnimatedCount(target = averageUnlocks7d ?: 0)
     val averageLabel = averageDays?.let {
-        if (it >= 7) "7-day average" else "$it-day average"
-    } ?: "Average"
+        if (it >= 7) {
+            stringResource(R.string.pickup_average_7_day)
+        } else {
+            stringResource(R.string.pickup_average_days, it)
+        }
+    } ?: stringResource(R.string.pickup_average)
     val todayLine = pickupTodayLine(
         unlocks = unlocks,
         animatedUnlocks = animatedUnlocks,
@@ -83,8 +91,8 @@ fun PickupMetricsCard(
         muted = scheme.onSurfaceVariant,
     )
     val averageText = averageUnlocks7d?.let {
-        "$averageLabel: $animatedAverage per day"
-    } ?: "$averageLabel: —"
+        stringResource(R.string.pickup_average_value, averageLabel, animatedAverage)
+    } ?: stringResource(R.string.pickup_average_empty, averageLabel)
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -105,7 +113,7 @@ fun PickupMetricsCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Pickups",
+                    text = stringResource(R.string.pickup_title),
                     modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -151,6 +159,7 @@ private fun rememberAnimatedCount(target: Int): Int {
     return count.value.roundToInt()
 }
 
+@Composable
 private fun pickupTodayLine(
     unlocks: Int?,
     animatedUnlocks: Int,
@@ -158,16 +167,18 @@ private fun pickupTodayLine(
     muted: Color,
 ) = buildAnnotatedString {
     when {
-        unlocks == null -> append("No pickup data today")
-        unlocks == 0 -> append("No pickups today")
+        unlocks == null -> append(stringResource(R.string.pickup_no_data_today))
+        unlocks == 0 -> append(stringResource(R.string.pickup_none_today))
         else -> {
             val shown = animatedUnlocks.coerceAtLeast(1)
             withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
                 append(shown.toString())
             }
-            append(if (shown == 1) " pickup today" else " pickups today")
+            append(pluralStringResource(R.plurals.pickup_today_suffix, shown, shown))
             if (firstPickup != null) {
-                withStyle(SpanStyle(color = muted)) { append(" · first at ") }
+                withStyle(SpanStyle(color = muted)) {
+                    append(stringResource(R.string.pickup_first_at))
+                }
                 withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
                     append(firstPickup)
                 }
@@ -201,7 +212,7 @@ fun CategoryGoalsCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Category goals",
+                    text = stringResource(R.string.category_goals_title),
                     modifier = Modifier
                         .weight(1f)
                         .semantics { heading() },
@@ -213,7 +224,7 @@ fun CategoryGoalsCard(
                         onClick = onEdit,
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text("Edit")
+                        Text(stringResource(R.string.action_edit))
                     }
                 }
             }
@@ -236,8 +247,19 @@ fun CategoryGoalsCard(
                     card,
                     CHART_MIN_NON_TEXT_CONTRAST,
                 )
-                val usedText = formatGoalDuration(usedMillis)
-                val goalText = formatGoalDuration(goalMillis)
+                val usedText = goalDurationText(usedMillis)
+                val goalText = goalDurationText(goalMillis)
+                val categoryName = categoryDisplayName(category)
+                val progressDescription = stringResource(
+                    if (over) {
+                        R.string.category_goal_description_reached
+                    } else {
+                        R.string.category_goal_description
+                    },
+                    categoryName,
+                    usedText,
+                    goalText,
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -249,7 +271,7 @@ fun CategoryGoalsCard(
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Text(
-                                text = category,
+                                text = categoryName,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 2,
@@ -257,7 +279,7 @@ fun CategoryGoalsCard(
                             )
                             if (over) {
                                 Text(
-                                    text = "Goal reached",
+                                    text = stringResource(R.string.goal_reached),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = statusColor,
                                     fontWeight = FontWeight.Medium,
@@ -266,7 +288,7 @@ fun CategoryGoalsCard(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "$usedText of $goalText",
+                            text = stringResource(R.string.used_of_goal, usedText, goalText),
                             style = MaterialTheme.typography.labelMedium,
                             color = statusColor,
                             fontWeight = FontWeight.SemiBold,
@@ -281,11 +303,7 @@ fun CategoryGoalsCard(
                             .clip(RoundedCornerShape(50))
                             .background(track)
                             .clearAndSetSemantics {
-                                contentDescription = if (over) {
-                                    "$category goal reached: $usedText of $goalText today"
-                                } else {
-                                    "$category: $usedText of $goalText today"
-                                }
+                                contentDescription = progressDescription
                                 progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
                             },
                     ) {

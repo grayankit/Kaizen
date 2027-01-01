@@ -1,5 +1,7 @@
 package me.ankitgrai.kaizen.ui.components
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -211,8 +213,8 @@ private fun DayWeekPicker(
         PickerHeader(
             title = visible.atDay(1).formatMonthYear(locale),
             canGoForward = canPageToMonth(visible.plusMonths(1), today),
-            previousDescription = "Previous month",
-            nextDescription = "Next month",
+            previousDescription = stringResource(R.string.period_previous_month),
+            nextDescription = stringResource(R.string.period_next_month),
             onPrevious = { visible = visible.minusMonths(1) },
             onNext = { visible = visible.plusMonths(1) },
         )
@@ -295,8 +297,8 @@ private fun MonthPicker(
         PickerHeader(
             title = year.toString(),
             canGoForward = canPageToYear(year + 1, today),
-            previousDescription = "Previous year",
-            nextDescription = "Next year",
+            previousDescription = stringResource(R.string.period_previous_year),
+            nextDescription = stringResource(R.string.period_next_year),
             onPrevious = { year -= 1 },
             onNext = { year += 1 },
         )
@@ -506,11 +508,14 @@ private fun MonthCell(
     }
 }
 
-private fun pickerTitle(period: UsagePeriod): String = when (period) {
-    UsagePeriod.DAY -> "Choose a day"
-    UsagePeriod.WEEK -> "Choose a week"
-    UsagePeriod.MONTH -> "Choose a month"
-}
+@Composable
+private fun pickerTitle(period: UsagePeriod): String = stringResource(
+    when (period) {
+        UsagePeriod.DAY -> R.string.period_choose_day
+        UsagePeriod.WEEK -> R.string.period_choose_week
+        UsagePeriod.MONTH -> R.string.period_choose_month
+    },
+)
 
 private fun selectionHeadline(period: UsagePeriod, selected: LocalDate, locale: Locale): String =
     when (period) {
@@ -518,17 +523,23 @@ private fun selectionHeadline(period: UsagePeriod, selected: LocalDate, locale: 
         UsagePeriod.WEEK, UsagePeriod.MONTH -> periodLabel(selected, period, locale)
     }
 
-private fun currentPeriodAction(period: UsagePeriod): String = when (period) {
-    UsagePeriod.DAY -> "Today"
-    UsagePeriod.WEEK -> "This week"
-    UsagePeriod.MONTH -> "This month"
-}
+@Composable
+private fun currentPeriodAction(period: UsagePeriod): String = stringResource(
+    when (period) {
+        UsagePeriod.DAY -> R.string.period_today
+        UsagePeriod.WEEK -> R.string.period_this_week
+        UsagePeriod.MONTH -> R.string.period_this_month
+    },
+)
 
-private fun currentCaption(period: UsagePeriod): String = when (period) {
-    UsagePeriod.DAY -> "Showing today"
-    UsagePeriod.WEEK -> "Showing this week"
-    UsagePeriod.MONTH -> "Showing this month"
-}
+@Composable
+private fun currentCaption(period: UsagePeriod): String = stringResource(
+    when (period) {
+        UsagePeriod.DAY -> R.string.period_showing_today
+        UsagePeriod.WEEK -> R.string.period_showing_this_week
+        UsagePeriod.MONTH -> R.string.period_showing_this_month
+    },
+)
 
 private fun describeDay(date: LocalDate, locale: Locale): String =
     date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", locale))

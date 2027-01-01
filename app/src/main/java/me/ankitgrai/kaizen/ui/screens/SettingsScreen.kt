@@ -1,5 +1,8 @@
 package me.ankitgrai.kaizen.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import me.ankitgrai.kaizen.R
+import me.ankitgrai.kaizen.data.localizedMessage
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -133,8 +136,8 @@ fun SettingsScreen(
             scope.launch {
                 snackbarHostState.currentSnackbarData?.dismiss()
                 val result = snackbarHostState.showSnackbar(
-                    message = "Notifications are off. Alerts won't send.",
-                    actionLabel = "Open settings",
+                    message = context.getString(R.string.settings_notifications_off_snackbar),
+                    actionLabel = context.getString(R.string.settings_open_system_settings),
                 )
                 if (result == SnackbarResult.ActionPerformed) {
                     openNotificationSettings(context)
@@ -176,8 +179,11 @@ fun SettingsScreen(
                     throw error
                 } catch (error: Exception) {
                     backupDialog = BackupDialogState.Error(
-                        title = "Couldn't export backup",
-                        message = error.message ?: "Unable to write the backup file.",
+                        title = context.getString(R.string.settings_error_export_backup_title),
+                        message = error.localizedMessage(
+                            context,
+                            R.string.settings_error_export_backup_message,
+                        ),
                     )
                 } finally {
                     backupBusy = false
@@ -199,8 +205,11 @@ fun SettingsScreen(
                     throw error
                 } catch (error: Exception) {
                     backupDialog = BackupDialogState.Error(
-                        title = "Couldn't export CSV",
-                        message = error.message ?: "Unable to write the CSV file.",
+                        title = context.getString(R.string.settings_error_export_csv_title),
+                        message = error.localizedMessage(
+                            context,
+                            R.string.settings_error_export_csv_message,
+                        ),
                     )
                 } finally {
                     backupBusy = false
@@ -222,8 +231,11 @@ fun SettingsScreen(
                     throw error
                 } catch (error: Exception) {
                     backupDialog = BackupDialogState.Error(
-                        title = "Couldn't import backup",
-                        message = error.message ?: "Not a valid Kaizen backup.",
+                        title = context.getString(R.string.settings_error_import_backup_title),
+                        message = error.localizedMessage(
+                            context,
+                            R.string.settings_error_import_backup_message,
+                        ),
                     )
                 } finally {
                     backupBusy = false
@@ -255,15 +267,15 @@ fun SettingsScreen(
     }
 
     val title = when (page) {
-        SettingsPage.Menu -> "Settings"
-        SettingsPage.ScreenTime -> "Screen time"
-        SettingsPage.CategoryGoals -> "Category goals"
-        SettingsPage.Alerts -> "Alerts"
-        SettingsPage.Reels -> "Reel counter"
-        SettingsPage.Appearance -> "Appearance"
-        SettingsPage.Graph -> "Graph"
-        SettingsPage.Widgets -> "Widgets"
-        SettingsPage.Backup -> "Backup & restore"
+        SettingsPage.Menu -> stringResource(R.string.settings_title)
+        SettingsPage.ScreenTime -> stringResource(R.string.settings_screen_time)
+        SettingsPage.CategoryGoals -> stringResource(R.string.settings_category_goals)
+        SettingsPage.Alerts -> stringResource(R.string.settings_alerts)
+        SettingsPage.Reels -> stringResource(R.string.settings_reel_counter)
+        SettingsPage.Appearance -> stringResource(R.string.settings_appearance)
+        SettingsPage.Graph -> stringResource(R.string.settings_graph)
+        SettingsPage.Widgets -> stringResource(R.string.settings_widgets)
+        SettingsPage.Backup -> stringResource(R.string.settings_backup)
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -283,7 +295,7 @@ fun SettingsScreen(
                     SettingsSearchField(
                         query = query,
                         onQueryChange = { query = it },
-                        hint = "Search settings",
+                        hint = stringResource(R.string.search_settings),
                     )
                 }
                 Column(modifier = Modifier.padding(top = 16.dp)) {
@@ -293,7 +305,7 @@ fun SettingsScreen(
                             screenTime = screenTime,
                             serviceOn = serviceOn,
                             themeLabel = settings.themeId.label,
-                            modeLabel = settings.mode.label,
+                            modeLabel = stringResource(settings.mode.labelRes),
                             graphStyle = graphSettings?.style ?: GraphStyle.Line,
                             widgetOpacity = widgetOpacity,
                             categoryGoalCount = goalSettings?.categoryGoals?.size ?: 0,
@@ -328,8 +340,11 @@ fun SettingsScreen(
                                     scope.launch {
                                         snackbarHostState.currentSnackbarData?.dismiss()
                                         val result = snackbarHostState.showSnackbar(
-                                            message = "$category goal removed",
-                                            actionLabel = "Undo",
+                                            message = context.getString(
+                                                R.string.settings_category_goal_removed_snackbar,
+                                                category,
+                                            ),
+                                            actionLabel = context.getString(R.string.action_undo),
                                         )
                                         if (result == SnackbarResult.ActionPerformed) {
                                             goalSettings?.setCategoryGoal(category, previousGoal)
@@ -483,8 +498,11 @@ fun SettingsScreen(
                             throw error
                         } catch (error: Exception) {
                             backupDialog = BackupDialogState.Error(
-                                title = "Couldn't import backup",
-                                message = error.message ?: "Unable to import the backup file.",
+                                title = context.getString(R.string.settings_error_import_backup_title),
+                                message = error.localizedMessage(
+                                    context,
+                                    R.string.settings_error_import_apply_message,
+                                ),
                             )
                         } finally {
                             backupBusy = false
